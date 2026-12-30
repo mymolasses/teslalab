@@ -1,0 +1,144 @@
+       
+       
+       
+       
+       
+       
+       
+<Library>
+    <Templates>
+        <DisplayView name="MediaCardContent">
+            <DisplayView name="TopContainer" verticalLayoutStyle="JustifyContent:spaceBetween; AlignItems:center; Cards/Height;" width="100%">
+                <MediaPlayerControlsView name="MediaCardPlayerControlsView"
+                        horizontalLayoutStyle="Direction:languageaware;"
+                        Path.ProgressBar="RightSideContainer/ProgressBarContainer/nowPlayingProgressBar"
+                        Path.PlayerControls="RightSideContainer/PlaybackControls"
+                        mediaCard="true"
+                        height="100%"
+                        width="100%"
+                        style="AlignItems:center;">
+                        <Template name="ValetModeLayout" templateName="ValetModePlayerLayoutTemplate" width="100%" height="100%" flex="0"/>
+                        <Template name="NowPlayingLoadingLayout" templateName="NowPlayingLoadingMediaCardLayoutTemplate"/>
+                        <Template name="NoPremiumConnectivityLayout" templateName="NoPremiumConnectivityLayoutTemplate" horizontalLayoutStyle="Media/NoPremiumConnectivityLayout;" />
+                        <Template name="NoConnectivityLayout" templateName="NoConnectivityLayoutTemplate" horizontalLayoutStyle="Media/NoConnectivityLayout;" />
+                        <DisplayView name="RightSideContainer" verticalLayoutStyle="Direction:languageaware;" width="nan" height="100%" flex="1">
+                                <DisplayView name = "MetadataTop" horizontalLayoutStyle="alignItems:flexStart">
+                                        <Template name="AlbumArt" templateName="MediaNowPlayingImage" style="Media/AlbumArt;" />
+                                        <DisplayView name="MediaPlayerMetadataContainer" horizontalLayoutStyle="Media/MediaPlayerMetadataContainer" >
+                                                <Template name="nowPlayingMetadata" templateName="MediaCardNowPlayingMetadataTemplate" height="100%" flex="1"/>
+                                                <DisplayView name="favoritesControls" visible="{btns.showPlaybackControls}" alignItems="center" alignSelf="stretch" justifyContent="center" Margin="0,0,22,0" horizontalLayoutStyle="Margin:0,0,22,0; TouchBehaviors:TransferUnhandledGesturesToParent; TouchGestures:none; width:nan;">
+                                                        <Template templateName="MediaPlayerControl_VideoText" name="Video" style="NowPlayingFullMiniPlayer/VideoTextButton; MediaCard/LyricsTextControls"/>
+                                                        <Template templateName="MediaPlayerControl_PlaybackSpeed" name="PlaybackSpeed" style="NowPlayingFullMiniPlayer/PlaybackSpeedButton; MediaCard/FavoriteControls"/>
+                                                        <Template templateName="MediaPlayerControl_Hd" name="Hd" style="NowPlayingFullMiniPlayer/HdButton; MediaCard/FavoriteControls"/>
+                                                        <Template templateName="MediaPlayerControl_TpLink" name="TpLink" style="NowPlayingFullMiniPlayer/TpLinkButton; MediaCard/FavoriteControls"/>
+                                                        <Template templateName="MediaPlayerControl_Vocals" name="Vocals" style="NowPlayingFullMiniPlayer/VocalsButton; MediaCard/FavoriteControls"/>
+                                                        <CustomButtonView name="Lyrics" style="NowPlayingFullMiniPlayer/LyricsButton; Width:72; Height:89; Flex:0; TouchBehaviors:TransferUnhandledGesturesToParent;" width="72" visible="{btns.showLyrics}" />
+                                                        <CustomButtonView name="Shuffle" style="NowPlayingFullMiniPlayer/ShuffleButton; Width:72; Height:89; Flex:0; TouchBehaviors:TransferUnhandledGesturesToParent;" width="72" visible="{btns.showShuffle}" enabled="{btns.enableShuffle}" selected="{btns.selectShuffle}" toggle="true" />
+                                                        <MultiStateButtonView name="Repeat" style="NowPlayingFullMiniPlayer/RepeatButton; Width:72; Height:89; Flex:0; TouchBehaviors:TransferUnhandledGesturesToParent;" width="72" visible="{btns.showRepeat}" enabled="{btns.enableRepeat}" />
+                                                        <Template templateName="MediaPlayerControl_Favorite" name="Favorite_Right" style="NowPlayingFullMiniPlayer/FavoriteButton; MediaCard/FavoriteControls" visible="{btns.showFavoriteRight}" selected="{btns.isFavorite}"/>
+                                                        <DisplayView name="ChannelControls" style="MediaCard/ChannelControlsContainer" visible="{(btns.showChannelUp) -or (btns.showChannelDown)}">
+                                                                <Template templateName="MediaPlayerControl_ChannelDown" name="ChannelDown" style="NowPlayingFullMiniPlayer/ChannelDownButton; MediaCard/ChannelControls" ButtonImageColor="Text/primary"/>
+                                                                <Template templateName="MediaPlayerControl_ChannelText" name="ChannelText"/>
+                                                                <Template templateName="MediaPlayerControl_ChannelUp" name="ChannelUp" style="NowPlayingFullMiniPlayer/ChannelUpButton; MediaCard/ChannelControls" ButtonImageColor="Text/primary"/>
+                                                        </DisplayView>
+                                                </DisplayView>
+                                        </DisplayView>
+                                </DisplayView>
+                                <DisplayView name="ProgressBarContainer" style="Media/ProgressBarContainer;" >
+                                        <Template name="nowPlayingProgressBar" templateName="MediaCardProgressBar"/>
+                                </DisplayView>
+                                <Template name="PlaybackControls"
+                                        templateName="CondensedMediaCardPlaybackControls"
+                                        horizontalLayoutStyle="Media/PlaybackControls;"
+                                        />
+                                <DisplayView name="ProgressBarTimeLabels"
+                                        visible="{btns.showMediaMetadataLayout}"
+                                        horizontalLayoutStyle="Media/ProgressBarTimeLabels;">
+                                        <Template name="PlaybackTimeLabel" templateName="MediaCardProgressLabel"
+                                                text="{progress.playbackTimeElapsed}"
+                                                style="Media/PlaybackTimeLabel;" />
+                                        <Template name="PlaybackTimeRemainingLabel" templateName="MediaCardProgressLabel"
+                                                text="{progress.playbackTimeRemaining}"
+                                                style="Media/PlaybackTimeLabel;" />
+                                        <Animations>
+                                        <Animation name="DragBegin">
+                                                <Track target="alpha">
+                                                <Keyframe time="0.0" value="curr"/>
+                                                <Keyframe time="0.25" value="1"/>
+                                                </Track>
+                                        </Animation>
+                                        <Animation name="DragEnd">
+                                                <Track target="alpha">
+                                                <Keyframe time="0.0" value="curr"/>
+                                                <Keyframe time="0.25" value="0"/>
+                                                </Track>
+                                        </Animation>
+                                        </Animations>
+                                </DisplayView>
+                        </DisplayView>
+                        <Connections>
+                                <Connection source="RightSideContainer/MetadataTop/MediaPlayerMetadataContainer/favoritesControls/Favorite_Right"
+                                signal="released(ControlBase*)" slot="onFavoriteButtonTapped(ControlBase*)"/>
+                                <Connection source="RightSideContainer/MetadataTop/MediaPlayerMetadataContainer/nowPlayingMetadata" signal="released(DisplayView*)" receivingSignal="nowPlayingTapped()"/>
+                                <Connection source="RightSideContainer/MetadataTop/AlbumArt" signal="nowPlayingImageTapped()" receivingSignal="nowPlayingTapped()"/>
+                        </Connections>
+                </MediaPlayerControlsView>
+            </DisplayView>
+        </DisplayView>
+        <!-- media card progress bar -->
+        <MediaProgressBarView name="MediaCardProgressBar"
+                    horizontalLayoutStyle="Media/MediaCardProgressBar;"
+                    Path.ProgressSlider="nowPlayingProgressSlider">
+                    <MediaV2::MediaProgressSlider name="nowPlayingProgressSlider"
+                        thumbVisible="{data.showProgressSlider -and data.showProgressThumb}"
+                        useLayer="true"
+                        ThumbImage="cards/media/card_thumb.png"
+                        TrackImage="cards/media/card_track.png"
+                        TrackFillImage="cards/media/card_track_fill.png"
+                        touchGestures="Drag"
+                        touchBehaviors="DoNotAllowHorizontalDragIntercept"
+                        updateValueOnTouchDown="false"
+                        updateOnLinger="false"
+                        horizontalLayoutStyle="Media/MediaProgressSlider;"
+                        mediaCard="true"
+                        holdToSeek="true">
+                    </MediaV2::MediaProgressSlider>
+        </MediaProgressBarView>
+        <!-- media card progress timestamp -->
+        <LabelView name="MediaCardProgressLabel"
+                style="Text/Caption2;"
+                visible="{data.showProgressSlider}"
+                color="media/progress_label_primary"
+                enabled="{progress.playbackTimeEnabled}">
+        </LabelView>
+        <DisplayView name="MediaCardNowPlayingMetadataTemplate"
+                style="Media/MediaCardNowPlayingMetadataTemplate;"
+                visible="{btns.showMediaMetadataLayout}">
+                <DisplayView name="NowPlayingTitleContainer"
+                        visible="{not_empty(data.nowPlayingTitle)}"
+                        horizontalLayoutStyle="Media/NowPlayingTitleContainer">
+                        <Template name="NowPlaying_BadgeContainer" templateName="NowPlayingBadgeContainer" horizontalLayoutStyle="Margin:10,0,-3,0; JustifyContent:center; AlignItems:center;" />
+                        <ScrollingLabelView name="nowPlayingTitle"
+                                scrollingDirection="{exists_else(data.scrollDirectionTitle, ltr)}" text="{data.nowPlayingTitle}"
+                                style="Media/NowPlayingTitle; Margin:10,0;"
+                                />
+                </DisplayView>
+                <DisplayView name="NowPlayingSubTitleContainer" horizontalLayoutStyle="MediaCard/NowPlayingSubTitleContainer;">
+                        <ImageView name="SourceUrlImage" style="Media/SourceUrlImage"
+                                visible="{data.showSourceImage}"
+                                image="{data.sourceImage}" />
+                        <LabelView name="nowPlayingSubTitle"
+                                text="{data.subtitle}"
+                                visible="{not_empty(data.subtitle)}"
+                                alignment="languageaware|vcenter"
+                                color="Text/secondary"
+                                flex="1"
+                                elideMode="right"
+                                style="Media/NowPlayingSubTitle"/>
+                </DisplayView>
+        </DisplayView>
+        <DisplayView name="NowPlayingLoadingMediaCardLayoutTemplate" AlignSelf="stretch" JustifyContent="center" AlignItems="center" width="100%" height="100%" TouchBehaviors="TransferUnhandledGesturesToParent" touchGestures="none" visible="{btns.showLoadingLayout}">
+                <SpinnerView name="MediaNowPlayingSpinner" style="NowPlayingFullMiniPlayer/LoadingSpinner"/>
+        </DisplayView>
+    </Templates>
+</Library>

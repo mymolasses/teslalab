@@ -1,0 +1,31 @@
+{
+    "custom.cockpit":
+    {
+        "title" : "TeslaLab",
+        "url" : "http://127.0.0.1:18888/",
+        "platforms" : [ "ice", "infoz", "krk2e" ],
+        "useBrowserDeepLink" : true,
+        "deepLinkPattern" : "",
+        "allowedUrls" :
+        [
+            "^http[s]*://localhost:18888/.*",
+            "^http[s]*://127\\.0\\.0\\.1:18888/.*",
+            "^ws[s]*://localhost:18888/.*",
+            "^ws[s]*://127\\.0\\.0\\.1:18888/.*"
+        ],
+        "showLoading" : false,
+        "iconImage" : "./icon.png",
+        "buttonImage" : "./icon.png",
+        "allowedWithBaseConnectivity" : true,
+        "appIconIsVisibleExpression" : "{true}",
+        "appIsAllowedExpression" : "{true}",
+        "appWindowBackgroundColorDefinition": "#111214 #111214 #111214",
+        "loadingTransitionMsBeforeShow" : 0,
+        "appSignalsLoadingFinished" : false,
+        "verticalOffsetForTopAppWindowBar" : 0,
+        "zoom": {
+            "default": 0.0
+        },
+        "allowInDrive" : true
+    }
+}

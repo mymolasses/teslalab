@@ -1,0 +1,123 @@
+#!/bin/sh
+# Manage a single application under either the legacy parent or its 3.3.3 worker.
+set -eu
+op=${1:-}; name=${2:-}; from=${3:-}
+home=/home/tesla
+base=$home/root-cockpit
+run=/run/cockpit
+flag=$run/console-reload
+extra=
+case "$name" in
+    console) file=root-cockpit.mjs; live=$run/$file; extra=index.html; url=18888/api/status ;;
+    music) file=am-lossless/bridge/am-lossless-bridge.mjs; live=$home/am-lossless/am-lossless-bridge.mjs; url=18765/api/status ;;
+    gemini) file=gemini-proxy/gemini-proxy; live=/run/gemini-proxy/gemini-proxy; url=18114/health ;;
+    *) echo 'tl-service status|reload|upgrade console|music|gemini [deploy目录]' >&2; exit 2 ;;
+esac
+case "$op" in status|reload|upgrade) ;; *) exit 2 ;; esac
+exec 8>"$run/tl-service.lock"
+flock -n 8 || { echo "维护任务执行中" >&2; exit 1; }
+parked(){ [ "$(/usr/local/bin/lv VAPI_shiftState)" = '"P"' ]; }
+pid_of(){
+    found=
+    if [ "$name" = gemini ]; then candidates=$(pidof gemini-proxy || :); else candidates=$(pidof node || :); fi
+    for p in $candidates; do
+        if [ "$name" = gemini ]; then
+            where=$(readlink "/proc/$p/exe" || :)
+        else
+            where=$(readlink "/proc/$p/fd/0" || :)
+            [ "$(cat /proc/$p/comm 2>/dev/null)" = node ] || continue
+        fi
+        case "$where" in "$live"|"$live (deleted)") ;; *) continue ;; esac
+        [ -z "$found" ] || { echo '目标进程不唯一' >&2; return 1; }
+        found=$p
+    done
+    echo "${found:-0}"
+}
+version(){
+    curl -fsS -m 5 "http://127.0.0.1:$url" 2>/dev/null |
+        jq -er 'select(.ok != false) | .bridgeVersion // .version // empty'
+}
+swap(){
+    cp -p "$2" "$2.next.$$" && cat "$1" >"$2.next.$$" &&
+        cmp -s "$1" "$2.next.$$" && mv -f "$2.next.$$" "$2"
+}
+activate(){
+    before=$1; expected=$2
+    [ "$inactive" = 0 ] || { echo "$name staged (disabled)"; return 0; }
+    parked || return 1
+    current=$(pid_of) || return 1
+    if [ "$current" = "$before" ] && [ "$current" != 0 ]; then
+        kill -TERM "$current" || return 1
+    fi
+    n=0
+    while [ "$n" -lt 22 ]; do
+        sleep 1
+        n=$((n+1))
+        now=$(pid_of) || return 1
+        [ "$now" != 0 ] && [ "$now" != "$before" ] || continue
+        if [ "$(version)" = "$expected" ]; then
+            sleep 1
+            [ "$(pid_of)" = "$now" ] || continue
+            echo "$name $before -> $now version=$expected"
+            return 0
+        fi
+    done
+    return 1
+}
+old=$(pid_of)
+oldver=off; inactive=0
+if [ "$old" != 0 ]; then oldver=$(version); [ -n "$oldver" ]; fi
+if [ "$op" = status ]; then echo "$name pid=$old version=$oldver"; exit 0; fi
+parked || { echo '需要 P 挡' >&2; exit 1; }
+if [ "$old" = 0 ]; then
+    [ "$op" = upgrade ] && [ "$name" = gemini ] && [ "$(cat "$run/voice_mode")" = doubao ] || exit 1
+    inactive=1
+fi
+if [ "$name" = music ]; then
+    curl -fsS -m 3 http://127.0.0.1:18765/api/resources |
+        jq -e '.active==0 and .waiting==0' >/dev/null || { echo '下载队列繁忙或不可用' >&2; exit 1; }
+fi
+if [ "$name" = console ]; then
+    trap 'rm -f "$flag"' EXIT
+    echo "$(date +%s)000" >"$flag"
+fi
+if [ "$op" = reload ]; then activate "$old" "$oldver"; exit $?; fi
+case "$from" in /*) ;; *) exit 2 ;; esac
+[ ! "$base" -ef "$from" ]
+manifest=$from/release.json
+newver=$(jq -er '.version' <"$manifest")
+printf '%s\n' "$newver" | grep -Eq '^[0-9]+[.][0-9]+[.][0-9]+$' || exit 1
+for f in "$file" $extra; do
+    [ -f "$from/$f" ] && [ -f "$base/$f" ] || exit 1
+    digest=$(jq -er --arg f "$f" '.files[$f]' <"$manifest")
+    [ "$(sha256sum "$from/$f" |cut -d' ' -f1)" = "$digest" ] || { echo '升级文件校验失败' >&2; exit 1; }
+done
+backup=$home/tl-backup-$name-$(date +%s)-$$
+mkdir -m 700 "$backup"
+echo "backup $backup"
+cp -p "$live" "$backup/runtime"
+cp -p "$base/release.json" "$backup/release.json"
+for f in "$file" $extra; do cp -p "$base/$f" "$backup/${f##*/}"; done
+cat "$base/release.json" "$manifest" | jq -es --arg name "$name" --arg file "$file" --arg extra "$extra" '
+  select(length==2) | .[1] as $n | .[0] |
+  .components //= {console:.version,music:.version,gemini:.gemini_proxy} |
+  .components[$name]=$n.version |
+  (if $name=="console" then .version=$n.version | .build=$n.build
+   elif $name=="gemini" then .gemini_proxy=$n.version else . end) |
+  reduce ([$file,$extra][]|select(length>0)) as $f (.;
+    .files[$f]=$n.files[$f] | .modes[$f]=$n.modes[$f])' >"$backup/next.json"
+apply(){
+    for f in "$file" $extra; do swap "$from/$f" "$base/$f" || return 1; done
+    swap "$backup/next.json" "$base/release.json" || return 1
+    swap "$from/$file" "$live" || return 1
+    activate "$old" "$newver"
+}
+if ! apply; then
+    echo "升级失败，恢复 $backup" >&2
+    for f in "$file" $extra; do swap "$backup/${f##*/}" "$base/$f"; done
+    swap "$backup/release.json" "$base/release.json"
+    swap "$backup/runtime" "$live"
+    prior=$(pid_of)
+    if [ "$inactive" = 0 ]; then activate "$prior" "$oldver" || echo "已恢复磁盘文件，请复核运行状态" >&2; fi
+    exit 1
+fi

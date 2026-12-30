@@ -1,0 +1,4 @@
+#!/bin/sh
+DIR="/home/tesla/tailscale-kit"
+/bin/sh "$DIR/bin/stage-bins.sh"
+exec /run/tailscale-kit/tailscale --socket="$DIR/run/tailscaled.sock" "$@"

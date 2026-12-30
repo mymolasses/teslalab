@@ -1,0 +1,29 @@
+# macOS
+.DS_Store
+
+# Build intermediates
+*.o
+*.pyc
+__pycache__/
+dist/
+
+# Logs & temp
+*.log
+*.tmp
+*.bak
+
+# Runtime secrets, keys, certs & local configs
+voice_config.json
+fc_stats.json
+config.env
+authorized_keys
+*.pcap
+*.pcapng
+*.pk8
+*.p7b
+*.pem
+*.key
+*.state
+phone-state/
+identity/
+previews/

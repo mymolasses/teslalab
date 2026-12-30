@@ -1,0 +1,32 @@
+{
+  "imported_from": "allplay-tesla-ci@52697395575",
+  "reference_only": "allplay-tesla-upstream@522576e",
+  "build_options": null,
+  "verified_rebuild": true,
+  "sha256": {
+    "deploy/allplay/apps/AllPlayView/allplay.png": "084f17e5ac0ad8b57ed294b0743c5c31d6ffec120bbd31c930b3d8a7f932d449",
+    "deploy/allplay/apps/AllPlayView/app.conf": "df97bfb06de530a58a4fe4ecc18cfbed50e182f8df6c26501968b8516fcb8015",
+    "deploy/allplay/apps/AllPlayView/libAllPlayView.so": "8feebf58a856dcfcf9c19cd68150422a7cd3b4cfe5617a19abf19af986e9c42d",
+    "deploy/allplay/bin/allplay-rootd": "8a51972a1f359410300bf4a28e867ba13970400734a807b4536903bc3388efa0",
+    "deploy/allplay/bin/allplay-usb": "ea85a59ca5c9035a2856977d40d92355b4fd0d01a681a32afcbfc549444b825b",
+    "deploy/allplay/bin/carplay-allplay": "0e801e876030eae5eb081af022b4be8366095dd8978a85a3d47e4c22ed5e5cd8",
+    "deploy/allplay/bin/carplay-view": "7856e5fd0f302ee028689e792601ac2d93934dda7f9e5fd356ecc4ec94038429",
+    "deploy/allplay/inject/allplay_sched4.so": "c802bfe93f50df5d68065853bc6d90367bc69e23d407391e9717840aaeadc5e8",
+    "deploy/allplay/inject/ptrace_call": "db34c73c03e59cd46e20e9ef7a6af4ffd2a739f5ba12ccaa6ae1e8daeaecdf4f",
+    "deploy/allplay/restart_media.sh": "b4701bda4fe97e4531285c3ef8d9f16dfe2391859e44006178103390359fdc44"
+  },
+  "ui_override": {
+    "run": 52764194496,
+    "commit": "fd9a2e7c06be8e73869b7cba7b288b081ffee673",
+    "files": [
+      "allplay.png"
+    ]
+  },
+  "plugin_override": {
+    "run": 52767839721,
+    "commit": "9ab112fb9576af3f86c08cd430811884987e6535",
+    "files": [
+      "libAllPlayView.so"
+    ]
+  }
+}

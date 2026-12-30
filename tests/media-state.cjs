@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const src=fs.readFileSync("deploy/root-cockpit.mjs","utf8");
+const state=Function('sections',src.slice(src.indexOf('  const amMap ='),src.indexOf('  const cpMap ='))+'return {...amMap,enabled:amNativeEnabled,countsKnown};');
+const full=['gui_patched=18','gui_total=18','media_patched=1','media_total=1','uiml_mounted=1','badges_mounted=1','media_runtime=yes'];
+const flags=['am=1','am_show_lyrics=1','am_send_lyrics=1'];
+const check=(m=[],f=flags)=>state({AMNATIVE:full.concat(m),HOOKFLAGS:f});
+assert(check().enabled);
+for(const m of ['media_runtime=no','media_runtime=unknown','gui_patched=17','media_patched=0','gui_total=?','media_total=0','badges_mounted=0','uiml_mounted=0'])assert(!check([m]).enabled,m);
+for(const k of flags)assert(!check([],flags.concat(k.replace('=1','=0'))).enabled);
+assert.equal(check([],[]).configured,null);
+assert.equal(state({}).installed,null);
+assert(!check(['media_patched=?']).countsKnown);
+console.log('PASS status, partial state, unknown runtime, missing switches');

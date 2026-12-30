@@ -1,0 +1,156 @@
+       
+       
+       
+       
+       
+       
+       
+<Library>
+    <Templates>
+        <!-- media app navigation -->
+        <MediaHorizontalTabSelector name="MediaNavigation"
+            enableCSSLayout="true"
+            horizontalLayoutStyle="MediaNav/Layout"
+            alignItems="center"
+            positionType="absolute"
+            alpha="0.98"
+            x="0"
+            y="0"
+            direction="languageaware"
+            useLayer="true">
+            <Template name="MediaSourceDropDownButton" direction="ltr" templateName="MediaSourceSelectorButton"/>
+            <MediaSourcePickerDropDown name="MediaSourcePicker"
+                padding="0,70,0,0"
+                direction="ltr"
+                touchBehaviors="IgnoreTouches"/>
+            <Template templateName="MediaTabDivider" visible="{data.showSourceSwitcher}"/>
+            <DisplayView name="SearchPadding"
+                width="{data.searchPaddingWidth}"
+                visible="{data.showSearchPadding}"/>
+            <CustomButtonView name="SearchButton"
+                style="MediaNav/IconSize;"
+                buttonImageColor="Text/secondary"
+                backgroundColor="transparent"
+                buttonSelectedBackgroundColor="transparent"
+                buttonImage="media/icons/search.png"
+                touchPadding="20"
+                visible="{data.showSearch}"/>
+            <Template templateName="MediaTabDivider" visible="{data.showSearchDivider}"/>
+            <CustomButtonView name="NowPlayingButton"
+                style="MediaNav/IconSize"
+                buttonImageColor="Text/secondary"
+                buttonImageSelectedColor="Text/primary"
+                buttonImageHighlightedColor="Text/primary"
+                buttonImage="icons/list.png"
+                selected="{data.selectNowPlaying}"
+                visible="{data.showNowPlaying}"
+                touchPadding="20"/>
+            <Template templateName="MediaTabDivider" visible="{data.showNowPlaying}"/>
+            <Template name="MediaBackButton" templateName="MediaNavButton"
+                buttonImage="media/back.png"
+                style="MediaNav/NavButton; MediaNav/BackButton; ImageDirection:languageaware_xflipped"
+                direction="ltr"
+                enabled="{data.enableBack}"/>
+            <Template name="MediaForwardButton" templateName="MediaNavButton"
+                buttonImage="media/forward.png"
+                style="MediaNav/NavButton; MediaNav/ForwardButton; ImageDirection:languageaware_xflipped"
+                direction="ltr"
+                enabled="{data.enableForward}"/>
+
+            <Template templateName="MediaTabDivider" visible="{data.showNavigation}"/>
+            <ScrollableTabSelectorView name="MediaTabSelector"
+                justifyContent="center"
+                containerStyle="HorizontalTab/TabContainer; MediaNav/TabContainerPadding;"
+                buttonStyle="MediaNav/TabButton"
+                alignSelf="stretch"
+                flex="1"
+                LayerMask="media/scroll_tab_mask.png"
+                visible="{data.showTabs}"/>
+            <DisplayView name="NowPlayingChipPadding"
+                width="{data.nowPlayingChipPaddingWidth}"
+                visible="{data.showNowPlayingChipPadding}"/>
+            <CustomButtonView name="MediaProfileButton"
+                direction='ltr'
+                style="MediaNav/IconSize"
+                justifyContent="center"
+                alignItems="center"
+                touchPadding="10"
+                visible="{data.showProfileDropDown}">
+                <MediaV2::MediaUrlImageView name="MediaProfileImageView"
+                    alignSelf="center"
+                    touchBehaviors="PassTapsToParent"
+                    justifyContent="center"
+                    alignItems="center"
+                    lightUrl="{data.profileImageUrl}"
+                    darkUrl="{data.profileImageUrl}"
+                    defaultPath="{data.profileButtonImage}"
+                    BackgroundColor="transparent"
+                    Width="40"
+                    Height="40"
+                    ImageResizeBehavior="resizetofitview"/>
+            </CustomButtonView>
+            <Connections>
+                <Connection source="MediaBackButton" signal="released(ControlBase*)" receivingSignal="back()"/>
+                <Connection source="MediaForwardButton" signal="released(ControlBase*)" receivingSignal="forward()"/>
+                <Connection source="NowPlayingButton" signal="released(ControlBase*)" receivingSignal="nowPlayingButtonTapped()"/>
+            </Connections>
+        </MediaHorizontalTabSelector>
+        <!-- navigation divider -->
+        <Divider name="MediaTabDivider"
+            verticalDivider="true"
+            style="MediaNav/Divider"/>
+        <!-- media nav button -->
+        <CustomButtonView name="MediaNavButton"
+            touchPadding="30"
+            visible="{data.showNavigation}"/>
+        <!-- media source switcher button -->
+        <CustomButtonView name="MediaSourceSelectorButton"
+                alignItems="flexEnd"
+                style="MediaNav/SourceSelectorButton">
+            <ImageView name="MediaSourceDropDownButtonImage"
+                    style="MediaNav/IconSize"
+                    imageResizeBehavior="resizetofitview"
+                    touchBehaviors="PassTapsToParent"
+                    image="{item.defaultUrl_0}"/>
+        </CustomButtonView>
+        <!-- media source switcher dropdown cell -->
+        <CustomTableCell name="MediaSourceDropDownCell"
+            backgroundColor="Background/secondary"
+            width="280"
+            height="80"
+            touchGestures="none"
+            TouchBehaviors="TransferUnhandledGesturesToParent|PassTapsToParent">
+            <DisplayView name="cellItem" height="100%" width="100%"
+                horizontalLayoutStyle="AlignItems:center"
+                TouchGestures="none"
+                direction="languageaware"
+                style="MediaNav/SourcesSelectorDropDownContainer; FlexDirection:row; JustifyContent:FlexStart; AlignItems:Center;"
+                TouchBehaviors="IgnoreTouches">
+                <MediaV2::MediaUrlImageView name="MediaSourceImage"
+                    TouchGestures="none"
+                    TouchBehaviors="IgnoreTouches"
+                    style="MediaNav/IconSize; "
+                    ImageResizeBehavior="resizetofitview"
+                    Urls="{item.urls_0}"
+                    DefaultPath="{item.defaultUrl_0}"/>
+                <LabelView name="MediaSourceNameLabel"
+                    touchGestures="none"
+                    TouchBehaviors="TransferUnhandledGesturesToParent|PassTapsToParent"
+                    style="Text/Body2; "
+                    Text="{item.name_0}"
+                    color="Text/primary"/>
+            </DisplayView>
+        </CustomTableCell>
+        <!-- media source picker dropdown content -->
+        <CustomCellTableView name="MediaSourcePickerTableView"
+            style="MediaNav/MediaSourcePickerTableView"
+            useScrollBar="false"
+            direction="languageaware"
+            cellTemplate="MediaSourceDropDownCell"/>
+        <CustomButtonView name="MediaSignOutButton"
+            direction="ltr"
+            style="Height:60; Width:200; CornerRadius:5; BackgroundColor:Background/secondary; Text/Body2"
+            color="{data.signOutButtonColor}"
+            label="tr(Sign Out)"/>
+    </Templates>
+</Library>
