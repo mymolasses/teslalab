@@ -13,7 +13,7 @@ const FC_PROXY_PORT = parseInt(process.env.COCKPIT_FC_PORT || '14567', 10);
 const HOST = process.env.COCKPIT_HOST || '127.0.0.1';
 const TESLA_HOME = process.env.TESLA_HOME || '/home/tesla';
 const SCRIPTS_DIR = process.env.COCKPIT_SCRIPTS || '/run/cockpit/scripts';
-const TESLALAB_VERSION = '3.4.6';
+const TESLALAB_VERSION = '3.4.7';
 const MODULE_VERSIONS = {
   teslalab: TESLALAB_VERSION,
   gemini_proxy: TESLALAB_VERSION,

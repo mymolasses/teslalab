@@ -14,7 +14,7 @@ set -e
 BIN_ORIG="/usr/bin/dashcamd"
 BIN_V2="/run/dashcamd.v2"
 XPIN_ENFORCE="/sys/kernel/security/xpin/enforce"
-XPIN_EXCEPT="/sys/kernel/security/xpin/exceptions"
+XPIN_LEDGER="/run/.xpin_registered"
 PATCH_OFF=261705   # 0x3fe49
 ORIG_HEX="ba180000004839d0480f47c2"
 XPIN_ADD_B64="f0VMRgIBAQAAAAAAAAAAAAIAPgABAAAAeABAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAEAAOAABAAAAAAAAAAEAAAAFAAAAAAAAAAAAAAAAAEAAAAAAAAAAQAAAAAAABAEAAAAAAAAEAQAAAAAAAAAQAAAAAAAASIPsELgCAAAASI09RgAAADH2MdIPBYXAeDOJBCS4AgAAAEiNPUEAAAC+AgAAADHSDwWFwHgXice4EAAAAL4BWARASIniDwWFwHkC99iJx7g8AAAADwUvcnVuL3hwaW5fbGlicy5saXN0AC9zeXMva2VybmVsL3NlY3VyaXR5L3hwaW4vY29udHJvbAA="
@@ -58,8 +58,8 @@ register_xpin() {
     (
         exec 8>/run/xpin.lock
         flock -w 15 8 || exit 1
-        _bn=$(basename "$_target")
-        if grep -qF "$_bn" "$XPIN_EXCEPT" 2>/dev/null; then
+        _ino=$(stat -c '%i' "$_target" 2>/dev/null || ls -i "$_target" 2>/dev/null | awk '{print $1}' || echo "0")
+        if grep -qxF "${_target}:${_ino}" "$XPIN_LEDGER" 2>/dev/null; then
             exit 0
         fi
         _list="/run/xpin_libs.list"

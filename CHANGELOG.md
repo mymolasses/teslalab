@@ -1,5 +1,11 @@
 # 更新日志 (Changelog)
 
+## 3.4.7
+
+- **紧急修复 Kernel Panic**：彻底移除 `xpin_register.sh`、`cockpit-supervisor.sh`、`patch_region_unlock.sh`、`patch_am_native.sh`、`patch_dashcam_limit.sh`、`patch_sr_enhance.sh`、`install_teslahook.sh`、`patch_grok_doubao.sh` 中对 `/sys/kernel/security/xpin/exceptions` 的读取，避免触发 Tesla `5.4.302-INFOZ` 内核 `xpin_sb_collect_exceptions` / `dentry_path` 栈溢出 Panic。
+- XPin 去重改为本地内存盘记账 `/run/.xpin_registered`（格式 `路径:inode`），生命周期与内核 XPin 完全一致：同文件跳过不抢锁不切 `XPIN=0`，文件被替换或重启后自动补注册并始终恢复 `XPIN=1`。
+- `gemini-proxy` 重新以 `-X main.version=3.4.7` 交叉编译并同步 `release.json`。
+
 ## 3.4.6
 
 - 召唤方向偏移由 `10.0m` 调整为 **`5.0m`**（`CAVE3` 常量 `b2cee7d8768c073f`），覆盖 `RemoteSummon::deviceLocationUpdated` 与 `RemoteSummon::command` 双入口，支持从 `10m` 版原地热升级。

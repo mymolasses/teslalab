@@ -20,7 +20,7 @@ BIN_V2="/run/car-assist.v2"
 VARS_ORIG="/etc/car-assist.vars"
 VARS_V2="/run/car-assist.vars"
 XPIN_ENFORCE="/sys/kernel/security/xpin/enforce"
-XPIN_EXCEPT="/sys/kernel/security/xpin/exceptions"
+XPIN_LEDGER="/run/.xpin_registered"
 
 OFF1=19007724; LEN1=8; ORIG1="488b8c24b8010000"; NEW1="e990000000909090"
 OFF2=19091012; LEN2=6; ORIG2="0f85df010000";     NEW2="e9e001000090"

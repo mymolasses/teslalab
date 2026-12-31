@@ -9,7 +9,7 @@ ZIP_ORIG="/usr/tesla/UI/assets/ap_visualization.zip"
 LIB_V2="/run/libApVizGodot.so.1.0.0.sr"
 ZIP_V2="/run/ap_visualization.zip.sr"
 XPIN_ENFORCE="/sys/kernel/security/xpin/enforce"
-XPIN_EXCEPT="/sys/kernel/security/xpin/exceptions"
+XPIN_LEDGER="/run/.xpin_registered"
 
 ORIG_LIB_SHA="2b302656634bd2acfbfc0e7c4e16c07c253bddf3503e00a7b60e6acda98faa6d"
 ORIG_ZIP_SHA="c87b77f94d0cb5871e52e81ac01ff29b68f5fd1f41a77a7e33fe004ced9eabf0"
@@ -29,14 +29,21 @@ file_sha() {
 
 register_xpin_lib() {
     _lib="$1"
-    [ -e "$XPIN_EXCEPT" ] || return 0
-    if grep -qxF "$_lib" "$XPIN_EXCEPT" 2>/dev/null; then
+    for _helper in /run/cockpit/scripts/xpin_register.sh /home/tesla/xpin_register.sh; do
+        if [ -x "$_helper" ]; then
+            /bin/sh "$_helper" "$_lib" && return 0
+        fi
+    done
+    _ino=$(stat -c '%i' "$_lib" 2>/dev/null || ls -i "$_lib" 2>/dev/null | awk '{print $1}' || echo "0")
+    if grep -qxF "${_lib}:${_ino}" "$XPIN_LEDGER" 2>/dev/null; then
         return 0
     fi
     printf '%s\n' "$_lib" > /run/xpin_libs.list
     printf '%s' "$XPIN_ADD_B64" | base64 -d > /run/xpin_add_sr
     chmod 0755 /run/xpin_add_sr
-    /run/xpin_add_sr >/dev/null 2>&1 || true
+    if /run/xpin_add_sr >/dev/null 2>&1; then
+        printf '%s:%s\n' "$_lib" "$_ino" >> "$XPIN_LEDGER" 2>/dev/null || true
+    fi
     rm -f /run/xpin_add_sr /run/xpin_libs.list
 }
 

@@ -35,7 +35,7 @@ UTILS_V2="/run/${UTILS_NAME}.v2"
 CS_V2="/run/${CS_NAME}.v2"
 WRC_V2="/run/webrtc-comms.v2"
 XPIN_ENFORCE="/sys/kernel/security/xpin/enforce"
-XPIN_EXCEPT="/sys/kernel/security/xpin/exceptions"
+XPIN_LEDGER="/run/.xpin_registered"
 DASH_SENTINEL="/tmp/dashcam/remote_dashcam_enabled"
 PATCH_RET1="b801000000c3"
 PATCH_JMP27="eb27"
@@ -571,8 +571,8 @@ register_xpin_exceptions() {
         _list="/run/xpin_libs.list"
         printf '## XPin Exceptions List\n' > "$_list"
         for _p in "$@"; do
-            _bn=$(basename "$_p")
-            if ! grep -qF "$_bn" "$XPIN_EXCEPT" 2>/dev/null; then
+            _ino=$(stat -c '%i' "$_p" 2>/dev/null || ls -i "$_p" 2>/dev/null | awk '{print $1}' || echo "0")
+            if ! grep -qxF "${_p}:${_ino}" "$XPIN_LEDGER" 2>/dev/null; then
                 printf '%s\n' "$_p" >> "$_list"
                 _need=1
             fi

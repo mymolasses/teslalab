@@ -4,7 +4,7 @@
 #   - 与 patch_region_unlock.sh 完全正交：若 libQtCarGUI.so.1.0.0 已挂载可写副本，原地追加 18 处补丁 (v14 安全返回)，绝不覆盖地区解锁补丁；
 #   - 统一处理 libQtCarMediaV2.so.1.0.0 (1 处) + libQtCarGUI.so.1.0.0 (18 处) + XPin 白名单 (保持 XPIN=1)；
 #   - 统一热挂载 media_card.uiml / media_browse.uiml / 10 枚日夜间音质徽章 PNG；
-#   - 统一同步 apple-lossless-ui.js (tl-3.4.6)、_am_wasm、Bridge 守护 (18765 网易云 yrc 逐字歌词 / USB 曲库) 与 9 个 HTML 注入。
+#   - 统一同步 apple-lossless-ui.js (tl-3.4.7)、_am_wasm、Bridge 守护 (18765 网易云 yrc 逐字歌词 / USB 曲库) 与 9 个 HTML 注入。
 # 用法:
 #   sh patch_am_native.sh --apply [--restart]
 #   sh patch_am_native.sh --restore [--restart]
@@ -40,7 +40,7 @@ WEBAPP_DIR="/home/tesla/media-webapp"
 BRIDGE_DIR="/home/tesla/am-lossless"
 
 XPIN_ENFORCE="/sys/kernel/security/xpin/enforce"
-XPIN_EXCEPT="/sys/kernel/security/xpin/exceptions"
+XPIN_LEDGER="/run/.xpin_registered"
 XPIN_ADD_B64="f0VMRgIBAQAAAAAAAAAAAAIAPgABAAAAeABAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAEAAOAABAAAAAAAAAAEAAAAFAAAAAAAAAAAAAAAAAEAAAAAAAAAAQAAAAAAABAEAAAAAAAAEAQAAAAAAAAAQAAAAAAAASIPsELgCAAAASI09RgAAADH2MdIPBYXAeDOJBCS4AgAAAEiNPUEAAAC+AgAAADHSDwWFwHgXice4EAAAAL4BWARASIniDwWFwHkC99iJx7g8AAAADwUvcnVuL3hwaW5fbGlicy5saXN0AC9zeXMva2VybmVsL3NlY3VyaXR5L3hwaW4vY29udHJvbAA="
 
 MODE="${1:---status}"
@@ -64,8 +64,8 @@ register_xpin_exceptions() {
         _list="/run/xpin_libs.list"
         printf '## XPin Exceptions List\n' > "$_list"
         for _p in "$@"; do
-            _bn=$(basename "$_p")
-            if ! grep -qF "$_bn" "$XPIN_EXCEPT" 2>/dev/null; then
+            _ino=$(stat -c '%i' "$_p" 2>/dev/null || ls -i "$_p" 2>/dev/null | awk '{print $1}' || echo "0")
+            if ! grep -qxF "${_p}:${_ino}" "$XPIN_LEDGER" 2>/dev/null; then
                 printf '%s\n' "$_p" >> "$_list"
                 _need=1
             fi
@@ -312,14 +312,14 @@ if [ "$MODE" = "--apply" ]; then
             hp="${WEBAPP_DIR}/${hf}"
             if [ -f "$hp" ]; then
                 if grep -q 'apple-lossless-ui\.js' "$hp"; then
-                    sed -i -E 's|/apple-lossless-ui\.js(\?v=[^"]*)?"|/apple-lossless-ui.js?v=tl-3.4.6"|g' "$hp"
+                    sed -i -E 's|/apple-lossless-ui\.js(\?v=[^"]*)?"|/apple-lossless-ui.js?v=tl-3.4.7"|g' "$hp"
                 else
-                    sed -i 's|</body>|<script src="/apple-lossless-ui.js?v=tl-3.4.6" defer></script></body>|' "$hp"
+                    sed -i 's|</body>|<script src="/apple-lossless-ui.js?v=tl-3.4.7" defer></script></body>|' "$hp"
                 fi
             fi
         done
         chown -R tesla:tesla "${WEBAPP_DIR}/apple-lossless-ui.js" "${WEBAPP_DIR}/_am_wasm" 2>/dev/null || true
-        echo "OK synced media-webapp (tl-3.4.6)"
+        echo "OK synced media-webapp (tl-3.4.7)"
     fi
 
     # 5. 同步 Bridge 与守护脚本并拉起服务
