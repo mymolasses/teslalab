@@ -4,6 +4,10 @@
 
 ---
 
+## 3.4.2
+
+- 修正 `deploy/scripts/patch_region_unlock.sh` 中 `libQtCarUtils.so.1.0.0` `ConfigNoRestart` 补丁的文件偏移为 `0x47cfa7`（十进制 `4706215`），实车已验证 `11/11` 全绿生效。
+
 ## 3.4.1
 
 - 新增 3 个 `LD_PRELOAD` 独立热开关（`libteslahook.so` 升至 33 个导出符号，默认关闭）：挡内应用/剧场全屏、FSD 驻车启动与完整能力（9 符号）、GUI 侧全量摄像头能力放开（10 符号）。

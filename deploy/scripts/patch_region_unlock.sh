@@ -132,9 +132,9 @@ patch_summon_1000m() {
 }
 
 patch_utils_no_restart() {
-    # 5B: libQtCarUtils.so.1.0.0 @ file 0x47cf67 (4706215) — tesla-rootssh summon 组
+    # 5B: libQtCarUtils.so.1.0.0 @ file 0x47cfa7 (4706215) — tesla-rootssh summon 组
     # 配置变化不自动重启 QtCar
-    _f="$1"; _off="0x47cf67"
+    _f="$1"; _off="0x47cfa7"
     _cur=$(read_hex_n "$_f" "$_off" 5)
     if [ "$_cur" = "$PATCH_UTILS_NO_RESTART" ]; then
         echo "OK (already) $(basename "$_f") ConfigNoRestart @ ${_off}: ${_cur}"
@@ -367,7 +367,7 @@ count_patched() {
     check_hex "$CS_ORIG"   0x00c24630 6 "$PATCH_RET1"  && _cnt=$((_cnt+1))
     check_hex "$CS_ORIG"   0x00c183f7 2 "$PATCH_JMP27" && _cnt=$((_cnt+1))
 
-    check_hex "$UTILS_ORIG" 0x47cf67 5 "$PATCH_UTILS_NO_RESTART" && _cnt=$((_cnt+1))
+    check_hex "$UTILS_ORIG" 0x47cfa7 5 "$PATCH_UTILS_NO_RESTART" && _cnt=$((_cnt+1))
 
     check_hex "$WRC_ORIG"  0x008ed180 2 "$PATCH_WRC_WIFI" && _cnt=$((_cnt+1))
     echo "$_cnt"
