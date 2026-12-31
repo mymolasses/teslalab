@@ -2,7 +2,7 @@
 
 TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用、查看车辆配置和排查连接问题。
 
-**[下载 v3.5.0](https://github.com/mymolasses/teslalab/releases/tag/v3.5.0)** · [项目须知](#项目须知) · [功能概况](#功能概况) · [AI 提示词](#ai-提示词) · [FSD 降级处理](#fsd-配置下发与降级排查) · [无线网络排查](#无线网络排查) · [功能清单](#功能清单) · [构建与发布](#构建与发布) · [更新日志](./CHANGELOG.md)
+**[下载 v3.5.0](https://github.com/mymolasses/teslalab/releases/tag/v3.5.0)** · [项目须知](#项目须知) · [功能概况](#功能概况) · [AI 提示词](#ai-提示词) · [FSD 降级处理](#fsd-配置下发与降级排查) · [无线网络排查](#无线网络排查) · [功能清单](#功能清单) · [构建与发布](#构建与发布) · [更新日志](./CHANGELOG.md) · [友情链接](#友情链接与致谢)
 
 ## 项目须知
 
@@ -161,13 +161,15 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 
 播放 Apple Music 或 Spotify 时，查看车机**左下角原生播放器**的音质标志，就能判断当前使用的音源。切换到蓝牙、CarPlay 等其他音源后，标志会隐藏。
 
-| 标志 | 当前播放内容 |
-| --- | --- |
-| `AAC` | Apple Music 原生音源 |
-| `OGG` | Spotify 原生音源 |
-| **`FLAC`** | 已切换到 FLAC 无损音轨 |
-| **`ALAC`** | 已切换到 Apple 无损音轨 |
-| `ATMOS` | 杜比全景声音轨，标志表示音频格式，不代表无损等级 |
+以下两列直接使用车机播放器加载的日间和夜间图标。
+
+| 日间 | 夜间 | 当前播放内容 |
+| :---: | :---: | --- |
+| ![AAC 日间](./deploy/am-lossless/badges/day/am_aac.png) | ![AAC 夜间](./deploy/am-lossless/badges/night/am_aac.png) | Apple Music 原生音源 |
+| ![OGG 日间](./deploy/am-lossless/badges/day/am_ogg.png) | ![OGG 夜间](./deploy/am-lossless/badges/night/am_ogg.png) | Spotify 原生音源 |
+| ![FLAC 日间](./deploy/am-lossless/badges/day/am_flac.png) | ![FLAC 夜间](./deploy/am-lossless/badges/night/am_flac.png) | 已切换到 FLAC 无损音轨 |
+| ![ALAC 日间](./deploy/am-lossless/badges/day/am_alac.png) | ![ALAC 夜间](./deploy/am-lossless/badges/night/am_alac.png) | 已切换到 Apple 无损音轨 |
+| ![ATMOS 日间](./deploy/am-lossless/badges/day/am_atmos.png) | ![ATMOS 夜间](./deploy/am-lossless/badges/night/am_atmos.png) | 杜比全景声音轨，标志表示音频格式，不代表无损等级 |
 
 **为什么 Spotify 下载完成了还显示 OGG？** Spotify 在歌曲开始播放时匹配 U 盘缓存。若开播时没有匹配到无损文件，本次会继续播放原生 OGG，即使中途下载完成也不会切换。下次重新播放这首歌时，若匹配并成功播放本地 FLAC，标志就会变为 **FLAC**。
 
@@ -352,3 +354,10 @@ sh tl-service upgrade gemini /absolute/path/to/new/deploy
 ## 更新日志
 
 详见 [CHANGELOG.md](./CHANGELOG.md)。
+
+## 友情链接与致谢
+
+TeslaLab 在开发过程中参考了以下两个项目，感谢作者和社区的开源分享。
+
+- [jiahao2333 / PlaidBox-Apps](https://github.com/jiahao2333/PlaidBox-Apps) · PlaidBox 车载应用与社区项目
+- [XiaoMiku01 / allplay-tesla](https://github.com/XiaoMiku01/allplay-tesla) · 特斯拉车机上的 AllPlay 与无线 CarPlay
