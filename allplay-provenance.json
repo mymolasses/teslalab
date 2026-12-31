@@ -14,8 +14,8 @@
   ],
   "verified_rebuild": false,
   "sha256": {
-    "deploy/allplay/apps/AllPlayView/allplay.png": "153c252abb303ff0f5e0eb62a2ec51301a7e52766e6ab030f9f430536914022b",
-    "deploy/allplay/apps/AllPlayView/app.conf": "dd8aa298a50e7b7f817e24f656c27fa85e1314473160ee1cdb2845e15f424095",
+    "deploy/allplay/apps/AllPlayView/allplay.png": "084f17e5ac0ad8b57ed294b0743c5c31d6ffec120bbd31c930b3d8a7f932d449",
+    "deploy/allplay/apps/AllPlayView/app.conf": "df97bfb06de530a58a4fe4ecc18cfbed50e182f8df6c26501968b8516fcb8015",
     "deploy/allplay/apps/AllPlayView/libAllPlayView.so": "b41d130d0c9d3b3d78b47fd401cbf6d40475576bf1d3006c7dab7163299f756d",
     "deploy/allplay/bin/allplay-rootd": "e781bd3bde8fa22cd58468ce6d9afcd9189f88ccd8ab89d8070e07f2a2f56833",
     "deploy/allplay/bin/allplay-usb": "5e380fef34845d53b4d7576c684d2d8769e02864c551c623f16cbe522357752a",
@@ -24,5 +24,13 @@
     "deploy/allplay/inject/allplay_sched4.so": "0b46a8b81241ca502d2b88ee1bf51eee6244a12839c3f60c3acbe2f11967d195",
     "deploy/allplay/inject/ptrace_call": "dc7cfa8f75adba6752f76b112c0b1eb9417e9204b4addba1271fc89bfd6ffb18",
     "deploy/allplay/restart_media.sh": "90b0ea3d4f5fae054f98322c9e20295f5e43d7f2dd8a28a14d49d069c8aa2ba8"
+  },
+  "restored_carplay_branding": {
+    "from": "v3.5.2",
+    "files": [
+      "deploy/allplay/apps/AllPlayView/app.conf",
+      "deploy/allplay/apps/AllPlayView/allplay.png"
+    ],
+    "note": "Restored name=\"CarPlay\" and original CarPlay icon (9211B). Kept libAllPlayView.so unchanged pending Codex check of string at 0x26603."
   }
 }

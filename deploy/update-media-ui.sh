@@ -3,7 +3,7 @@
 set -eu
 src=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/am-lossless/webapp
 web=/home/tesla/media-webapp
-backup=/home/tesla/teslalab-media-backup-3.6.0-beta.1
+backup=/home/tesla/teslalab-media-backup-3.6.0-beta.2
 files='apple-lossless-ui.js _am_wasm/am-wasm-player.js _am_wasm/flac/transcode-worker.js'
 case "${1:-}" in
   --apply)
@@ -37,7 +37,7 @@ for f in $files; do
     tmp="$web/$f.new.$$"
     cp -p "$backup/$f" "$tmp"
     case "$f" in
-      *.html) sed -E 's|/apple-lossless-ui\.js(\?v=[^"]*)?"|/apple-lossless-ui.js?v=tl-3.6.0-beta.1"|g' "$backup/$f" > "$tmp" ;;
+      *.html) sed -E 's|/apple-lossless-ui\.js(\?v=[^"]*)?"|/apple-lossless-ui.js?v=tl-3.6.0-beta.2"|g' "$backup/$f" > "$tmp" ;;
       *) cat "$src/$f" > "$tmp" ;;
     esac
     [ -s "$tmp" ]

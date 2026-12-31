@@ -1,5 +1,10 @@
 # 更新日志 (Changelog)
 
+## 3.6.0-beta.2
+
+- 回退 `deploy/allplay/apps/AllPlayView/app.conf`（`name="AllPlay"` → `name="CarPlay"`）与 `allplay.png`（恢复原版 `9,211B` CarPlay 图标）。
+- 同步更新 `allplay-provenance.json` 文件哈希与溯源记录（保留 `libAllPlayView.so` 未做二进制改动，待 Codex 核实 `0x26603` 处 `AllPlay` 常量用途）。
+
 ## 3.6.0-beta.1
 
 - **CarPlay 重大升级（Beta，待 Codex 审核，暂未部署实车）**：集成 `taylorosie13/allplay-tesla@6819bbc`（`v2026.26.300.12-wired.1`，无 MFi 证书，基于上游 `XiaoMiku01/allplay-tesla@37a2c25` MIT 协议）：
