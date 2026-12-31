@@ -2,11 +2,11 @@
 
 TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用、查看车辆配置和排查连接问题。
 
-**[下载 v3.5.2](https://github.com/mymolasses/teslalab/releases/tag/v3.5.2)** · [项目须知](#项目须知) · [AI 辅助安装](#ai-辅助安装与适配提示词一键复制发给你的-ai) · [功能概况](#功能概况) · [界面预览](#界面预览) · [FSD 降级处理](#fsd-配置下发与降级排查) · [无线网络排查](#无线网络排查) · [功能清单](#功能清单) · [构建与发布](#构建与发布) · [更新日志](./CHANGELOG.md) · [友情链接](#友情链接与致谢)
+**[下载 v3.5.2](https://github.com/mymolasses/teslalab/releases/tag/v3.5.2)** · [项目须知](#项目须知) · [AI 辅助安装](#ai-辅助安装与适配提示词一键复制发给你的-ai) · [功能概况](#功能概况) · [界面预览](#界面预览) · [FSD 降级处理](#fsd) · [无线网络排查](#无线网络排查) · [功能清单](#功能清单) · [构建与发布](#构建与发布) · [更新日志](./CHANGELOG.md) · [友情链接](#友情链接与致谢)
 
 ## 项目须知
 
-**已购买 FSD，但入口消失或 APE 从 `self-driving` 变为 `enhanced`？** [查看 FSD 降级处理说明 →](#fsd-配置下发与降级排查)
+**已购买 FSD，但入口消失或 APE 从 `self-driving` 变为 `enhanced`？** [查看 FSD 降级处理说明 →](#fsd)
 
 > [!CAUTION]
 > **先核对固件，停稳并挂入 P 挡后再操作。** 项目适配基线为 **AMD MCU3 · 固件 `2026.26.200.11` · 内核 `5.4.302-INFOZ`**。其他固件、Intel MCU2 或 OTA 更新后的车机，请先重新核对兼容性，切勿直接套用原有补丁或偏移。v3.5.2 已完成本地回归（含 `libasound` 预加载、完整固件清理、原生弹窗样式、Apple Music 解除静音与凭据脱敏）。
@@ -99,7 +99,7 @@ hostname = owner-api.vn.cloud.tesla.cn
 | [![分栏版日间 FSD 与 APE 摘要](./docs/screenshots/split-day.png)](./docs/screenshots/split-day.png) | [![分栏版夜间 FSD 与 APE 摘要](./docs/screenshots/split-night.png)](./docs/screenshots/split-night.png) |
 | **分栏版 · FSD 与 APE 摘要** | **分栏版 · FSD 与 APE 摘要** |
 
-[查看 FSD 与 APE 详情截图](#fsd-与-ape-详情)
+[查看 FSD 与 APE 详情截图](#ape)
 
 ### 如何选包
 
@@ -111,7 +111,11 @@ hostname = owner-api.vn.cloud.tesla.cn
 
 主程序二选一。下载后请核对 [SHA256 清单](https://github.com/mymolasses/teslalab/releases/download/v3.5.2/PACKAGES.sha256)。[离线补装步骤](#离线补装-tailscale)
 
+<a name="fsd"></a><a name="fsd-"></a>
+
 ## FSD 配置下发与降级排查
+
+[分享本节](https://github.com/mymolasses/teslalab#fsd) · [查看主备节点截图](#ape)
 
 > [!IMPORTANT]
 > **使用前提：APE 状态为 `self-driving` + 完成 FSD 配置下发，缺一不可。** 只有主备节点生效等级均为 `self-driving`，同时车机端已完成对应的 FSD 配置下发，FSD 才能正常使用。
@@ -128,6 +132,8 @@ hostname = owner-api.vn.cloud.tesla.cn
 | 均为 `self-driving` | 车端当前报告 FSD 等级 | 权益有效但车机仍缺少 FSD 入口时，检查本地配置 |
 | 均为 `enhanced` | 车端当前报告增强版辅助驾驶（EAP）等级 | 若先前是 `self-driving`，可能发生了降级。先核对权益和云端配置 |
 | 主备不一致、离线或缺少生效等级 | 无法确认当前等级 | 暂停下发，检查网络、配置来源及到期时间后重读 |
+
+<a name="ape"></a>
 
 #### FSD 与 APE 详情
 
@@ -246,7 +252,7 @@ Wi-Fi 149 (5745 MHz) · 热点 149 · 同信道
 
 ### 2. FSD 与 APE 智驾管理
 
-操作前请阅读 [FSD 配置下发与降级排查](#fsd-配置下发与降级排查)。
+操作前请阅读 [FSD 配置下发与降级排查](#fsd)。
 
 - **2.1 APE / APEB 授权状态监控**（`/api/fsd/ape/status`）
   - 实时读取主节点 `ape:8901` 与备节点 `ape-b:8901` 的生效等级、永久/覆盖配置、硬件版本、配置源、触发时间与到期时间。
