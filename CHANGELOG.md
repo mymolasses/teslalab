@@ -1,5 +1,9 @@
 # 更新日志 (Changelog)
 
+## Unreleased
+
+- 兼容 CN `2026.26.300.12` 固件：`start_allplay.sh` 检测固件版本后自动修正 `libAllPlayView.so` 的 3 个 QtCar Build ID（布局/AppBox 偏移一致），解决 CarPlay 已连接但车机不显示界面（`AllPlayView: missing parent or incompatible QtCar libraries`）。
+
 ## 3.5.2
 
 - 隐私与凭据脱敏：清空公开代码中 `apple-lossless-ui.js` 与 `am-lossless-bridge.mjs` 预填的 `wrapperToken` 默认值，并移除私有域名节点预设，改由用户自行配置或通过环境变量/私有部署脚本注入。
