@@ -13,10 +13,12 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/quic-go/quic-go"
@@ -62,6 +64,7 @@ func applyLiveConfig(next Config) {
 	}
 	old := liveCfg
 	liveCfg = next
+	old.CaptionOffset = next.CaptionOffset
 	old.HeyGrok = next.HeyGrok
 	if old == next {
 		liveCfgMu.Unlock()
@@ -111,9 +114,10 @@ type prewarmedEncoder struct {
 }
 
 type sessionBridge struct {
-	captions captions
-	cfg      Config
-	conn     quic.Connection
+	firstStart atomic.Int64
+	captions   captions
+	cfg        Config
+	conn       quic.Connection
 	*control
 	ctx        context.Context
 	cancel     context.CancelFunc
@@ -329,6 +333,7 @@ func (s *sessionBridge) writeReplyPCM24k(pcm []byte) {
 			go func(r io.Reader, w quic.SendStream, id quic.StreamID, ch chan struct{}) {
 				defer close(ch)
 				n, err := repackOggOnePacketPerPage(r, deadlineWriter{w}, 960)
+				encoded.Add(int64(n))
 				log.Printf("[REPLY] stream=%d sent repacked ogg_bytes=%d err=%v", id, n, err)
 			}(enc.stdout, st, sid, done)
 		}
@@ -368,6 +373,7 @@ func (s *sessionBridge) sendCtrl(obj map[string]any) error {
 }
 
 func (s *sessionBridge) closeGemini() {
+	s.releaseGuard()
 	s.cancel()
 	s.replyMu.Lock()
 	warm := s.warmEnc
@@ -490,6 +496,7 @@ func (s *sessionBridge) callbacks(g *GeminiLiveClient) GeminiCallbacks {
 				return
 			}
 			s.epoch.Add(1)
+			s.releaseGuard()
 			s.enqueue(g, func() {
 				s.finishCaptions(false)
 				s.abortReplyStream()
@@ -520,6 +527,7 @@ func (s *sessionBridge) callbacks(g *GeminiLiveClient) GeminiCallbacks {
 		OnError: func(err error) {
 			if s.valid(g) {
 				s.epoch.Add(1)
+				s.releaseGuard()
 				s.enqueue(g, func() { s.finishCaptions(false); s.abortReplyStream() })
 			}
 			log.Printf("[GEMINI ERR] %v", err)
@@ -597,7 +605,10 @@ func (r *router) handleControlMessage(payload []byte) {
 		}
 		if cmd == "interaction_start" {
 			s.started = true
-			blockWake(2500 * time.Millisecond)
+			if s.firstStart.CompareAndSwap(0, time.Now().UnixNano()) {
+				turnCount.Add(1)
+			}
+			s.guard(2500 * time.Millisecond)
 		}
 	case "vehicle_context_update":
 		if city != s.city && !s.started {
@@ -932,7 +943,7 @@ func startAdminServer(cfg Config) {
 			"last_interaction": state.lastInteraction,
 			"last_city":        state.lastCity,
 			"last_assistant":   state.lastAssistantTyp,
-			"hey_grok":         cur.HeyGrok, "wake_state": wakeStatus.Load(),
+			"hey_grok":         cur.HeyGrok, "wake_state": wakeStatus.Load(), "wake_stats": stats(), "caption_offset_ms": cur.CaptionOffset,
 			"last_command":      state.lastCommand,
 			"last_user_text":    state.lastUserText,
 			"last_model_text":   state.lastModelText,
@@ -957,12 +968,13 @@ func startAdminServer(cfg Config) {
 		}
 		if r.Body != nil {
 			var patch struct {
-				HeyGrok      *bool  `json:"hey_grok"`
-				GeminiAPIKey string `json:"gemini_api_key"`
-				GeminiModel  string `json:"gemini_model"`
-				GeminiVoice  string `json:"gemini_voice"`
-				SystemPrompt string `json:"system_prompt"`
-				ProxyURL     string `json:"proxy_url"`
+				CaptionOffset *int   `json:"caption_offset_ms"`
+				HeyGrok       *bool  `json:"hey_grok"`
+				GeminiAPIKey  string `json:"gemini_api_key"`
+				GeminiModel   string `json:"gemini_model"`
+				GeminiVoice   string `json:"gemini_voice"`
+				SystemPrompt  string `json:"system_prompt"`
+				ProxyURL      string `json:"proxy_url"`
 			}
 			b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 65536))
 			if err != nil {
@@ -975,6 +987,9 @@ func startAdminServer(cfg Config) {
 					return
 				}
 				{
+					if patch.CaptionOffset != nil {
+						next.CaptionOffset = max(-500, min(500, *patch.CaptionOffset))
+					}
 					if patch.HeyGrok != nil {
 						next.HeyGrok = *patch.HeyGrok
 					}
@@ -1288,11 +1303,19 @@ func main() {
 	if err != nil {
 		log.Fatalf("quic.ListenAddr(%s) failed: %v", cfg.ListenAddr, err)
 	}
-	go superviseWake()
+	root, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	exited := make(chan struct{})
+	go func() { defer close(exited); superviseWake(root) }()
 	fmt.Printf("GEMINI_PROXY_READY addr=%s admin=%s has_key=%v model=%s\n",
 		cfg.ListenAddr, cfg.AdminAddr, strings.TrimSpace(cfg.GeminiAPIKey) != "", cfg.GeminiModel)
 	for {
-		conn, err := ln.Accept(context.Background())
+		conn, err := ln.Accept(root)
+		if root.Err() != nil {
+			ln.Close()
+			<-exited
+			return
+		}
 		if err != nil {
 			log.Printf("Accept error: %v", err)
 			continue

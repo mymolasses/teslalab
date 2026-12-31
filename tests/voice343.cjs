@@ -7,7 +7,7 @@ assert.equal(html.match(/id="gmHeyGrok"/g)?.length,1);
 const fields = { gmHeyGrok:{ checked:false }, gmWakeState:{} };
 const conf = {ok:true, mode:'gemini', hasKey:true, proxyStatus:{running:true,wake_state:'listening'}};
 const env = {
-  window:{}, document:{getElementById:id=>fields[id]},renderVoiceModeUI(){},
+  renderGmStats(){},window:{}, document:{getElementById:id=>fields[id]},renderVoiceModeUI(){},
   logAction(){},refreshStatus(){},toast(){},setSelectValue(){},
   api:async (route, payload)=>{
     assert.equal(route,'/api/voice/config');

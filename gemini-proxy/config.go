@@ -18,20 +18,21 @@ import (
 )
 
 type Config struct {
-	HeyGrok      bool   `json:"hey_grok"`
-	ListenAddr   string `json:"listen_addr"`
-	AdminAddr    string `json:"admin_addr"`
-	CertDir      string `json:"cert_dir"`
-	BaseCAFile   string `json:"base_ca_file"`
-	BundleCAOut  string `json:"bundle_ca_out"`
-	GeminiAPIKey string `json:"gemini_api_key"`
-	GeminiModel  string `json:"gemini_model"`
-	GeminiVoice  string `json:"gemini_voice"`
-	ProxyURL     string `json:"proxy_url"`
-	SystemPrompt string `json:"system_prompt"`
-	DumpOggDir   string `json:"dump_ogg_dir"`
-	FFmpegPath   string `json:"ffmpeg_path"`
-	LogPath      string `json:"log_path"`
+	CaptionOffset int    `json:"caption_offset_ms"`
+	HeyGrok       bool   `json:"hey_grok"`
+	ListenAddr    string `json:"listen_addr"`
+	AdminAddr     string `json:"admin_addr"`
+	CertDir       string `json:"cert_dir"`
+	BaseCAFile    string `json:"base_ca_file"`
+	BundleCAOut   string `json:"bundle_ca_out"`
+	GeminiAPIKey  string `json:"gemini_api_key"`
+	GeminiModel   string `json:"gemini_model"`
+	GeminiVoice   string `json:"gemini_voice"`
+	ProxyURL      string `json:"proxy_url"`
+	SystemPrompt  string `json:"system_prompt"`
+	DumpOggDir    string `json:"dump_ogg_dir"`
+	FFmpegPath    string `json:"ffmpeg_path"`
+	LogPath       string `json:"log_path"`
 }
 
 func defaultConfig() Config {

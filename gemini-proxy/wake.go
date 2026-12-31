@@ -16,27 +16,41 @@ import (
 )
 
 var wakeStatus atomic.Value
-var audioGuard atomic.Int64
 
-func blockWake(d time.Duration) {
-	until := time.Now().Add(d).UnixNano()
-	for {
-		prev := audioGuard.Load()
-		if prev >= until || audioGuard.CompareAndSwap(prev, until) {
-			return
-		}
-	}
+type guardState struct {
+	owner <-chan struct{}
+	until time.Time
 }
 
-type wakeGate struct{ busy, quietUntil time.Time }
+var audioGuard atomic.Pointer[guardState]
+
+func (s *sessionBridge) guard(d time.Duration) {
+	if s.ctx.Err() == nil {
+		audioGuard.Store(&guardState{s.ctx.Done(), time.Now().Add(d)})
+	}
+}
+func (s *sessionBridge) releaseGuard() {
+	old := audioGuard.Load()
+	if old != nil && old.owner != nil && old.owner == s.ctx.Done() {
+		audioGuard.CompareAndSwap(old, &guardState{nil, time.Now().Add(400 * time.Millisecond)})
+	}
+}
+func guarded(now time.Time) bool { g := audioGuard.Load(); return g != nil && now.Before(g.until) }
+
+type wakeGate struct{ busy, wake, quietUntil time.Time }
 
 func (w *wakeGate) signal(name string, now time.Time) {
 	switch name {
-	case "micSessionStarted", "wakeSessionStarted":
+	case "wakeSessionStarted":
+		w.wake = now.Add(10 * time.Second)
+	case "wakeSessionFinished", "wakeSessionCanceled":
+		w.wake = time.Time{}
+		w.quietUntil = maxTime(w.quietUntil, now.Add(400*time.Millisecond))
+	case "micSessionStarted":
 		w.busy = now.Add(90 * time.Second)
 	case "micSessionFinished", "micSessionCanceled":
 		w.busy = time.Time{}
-		w.quietUntil = now.Add(1200 * time.Millisecond)
+		w.quietUntil = maxTime(w.quietUntil, now.Add(1200*time.Millisecond))
 	case "assistantVoiceActivity", "micRecordingActivity":
 		w.quietUntil = maxTime(w.quietUntil, now.Add(1200*time.Millisecond))
 	}
@@ -48,7 +62,7 @@ func maxTime(a, b time.Time) time.Time {
 	return b
 }
 func (w *wakeGate) accept(now time.Time) bool {
-	if now.Before(w.busy) || now.Before(w.quietUntil) || now.UnixNano() < audioGuard.Load() {
+	if now.Before(w.wake) || now.Before(w.busy) || now.Before(w.quietUntil) || guarded(now) {
 		return false
 	}
 	w.quietUntil = now.Add(5 * time.Second)
@@ -94,50 +108,99 @@ func nativeWakeAlive() bool {
 	}
 	return false
 }
-func superviseWake() {
+func superviseWake(root context.Context) {
 	var cancel context.CancelFunc
 	var done chan error
-	var retry time.Time
+	var retry, started time.Time
+	failures := 0
+	stopping := false
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
 	for {
 		cfg := getLiveConfig()
 		enabled := cfg.HeyGrok && cfg.GeminiAPIKey != ""
+		status := "off"
 		if enabled && !nativeWakeAlive() {
 			enabled = false
-			wakeStatus.Store("waiting-native")
-		}
-		if !cfg.HeyGrok || cfg.GeminiAPIKey == "" {
-			wakeStatus.Store("off")
+			status = "waiting-native"
 		}
 		if !enabled {
+			wakeStatus.Store(status)
 			retry = time.Time{}
+			failures = 0
+			if cancel != nil && !stopping {
+				cancel()
+				stopping = true
+			}
 		}
-		if !enabled && cancel != nil {
-			cancel()
-			<-done
-			cancel = nil
-			done = nil
-		}
-		if enabled && cancel == nil && !time.Now().Before(retry) {
-			ctx, stop := context.WithCancel(context.Background())
+		if enabled && done == nil && !time.Now().Before(retry) {
+			ctx, stop := context.WithCancel(root)
 			cancel = stop
+			started = time.Now()
 			done = make(chan error, 1)
 			wakeStatus.Store("starting")
 			go func(ch chan error) { ch <- listenWake(ctx) }(done)
 		}
 		select {
+		case <-root.Done():
+			if cancel != nil {
+				cancel()
+				select {
+				case <-done:
+				case <-time.After(2 * time.Second):
+				}
+			}
+			return
 		case err := <-done:
 			cancel()
 			cancel = nil
 			done = nil
+			if stopping {
+				stopping = false
+				continue
+			}
+			if err == nil {
+				retry = time.Now().Add(2 * time.Second)
+				continue
+			}
+			if time.Since(started) > time.Minute {
+				failures = 0
+			}
+			failures++
+			restarts.Add(1)
 			wakeStatus.Store("unavailable")
-			log.Printf("[WAKE] offline listener stopped: %v", err)
-			retry = time.Now().Add(time.Minute)
-		case <-time.After(3 * time.Second):
+			retry = time.Now().Add(retryDelay(failures))
+			log.Printf("[WAKE] %v", err)
+		case <-ticker.C:
 		}
 	}
 }
 func listenWake(ctx context.Context) error {
-	bus, err := dbus.ConnectSystemBus()
+	type result struct {
+		b *dbus.Conn
+		e error
+	}
+	connected := make(chan result)
+	connectCtx, stop := context.WithTimeout(ctx, 2*time.Second)
+	defer stop()
+	go func() {
+		b, e := dbus.ConnectSystemBus(dbus.WithContext(ctx))
+		select {
+		case connected <- result{b, e}:
+		case <-connectCtx.Done():
+			if b != nil {
+				b.Close()
+			}
+		}
+	}()
+	var bus *dbus.Conn
+	var err error
+	select {
+	case r := <-connected:
+		bus, err = r.b, r.e
+	case <-connectCtx.Done():
+		return connectCtx.Err()
+	}
 	if err != nil {
 		return err
 	}
@@ -147,8 +210,14 @@ func listenWake(ctx context.Context) error {
 	sig := make(chan *dbus.Signal, 64)
 	bus.Signal(sig)
 	defer bus.RemoveSignal(sig)
-	if err = bus.AddMatchSignal(dbus.WithMatchInterface(iface), dbus.WithMatchObjectPath(path)); err != nil {
+	if err = bus.AddMatchSignalContext(connectCtx, dbus.WithMatchInterface(iface), dbus.WithMatchObjectPath(path)); err != nil {
 		return err
+	}
+	hold := vehicle(ctx, bus, false)
+	inhibit.Store(hold)
+	if hold == "sleep" || hold == "unknown" {
+		wakeStatus.Store(hold)
+		return nil
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -165,6 +234,8 @@ func listenWake(ctx context.Context) error {
 	if err = cmd.Start(); err != nil {
 		return err
 	}
+	detectorPID.Store(int64(cmd.Process.Pid))
+	defer detectorPID.Store(0)
 	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
 	events := make(chan string, 4)
 	go func() {
@@ -178,10 +249,26 @@ func listenWake(ctx context.Context) error {
 		}
 	}()
 	var gate wakeGate
+	ticker := time.NewTicker(2 * time.Second)
+	defer ticker.Stop()
+	var pending <-chan time.Time
+	var deadline = time.After(12 * time.Second)
+
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+		case <-deadline:
+			return fmt.Errorf("audio heartbeat timeout")
+		case <-bus.Context().Done():
+			return fmt.Errorf("bus closed")
+		case <-ticker.C:
+			hold = vehicle(ctx, bus, false)
+			inhibit.Store(hold)
+			if hold == "sleep" || hold == "unknown" {
+				wakeStatus.Store(hold)
+				return nil
+			}
 		case ev, ok := <-sig:
 			if !ok {
 				return fmt.Errorf("signal stream closed")
@@ -191,11 +278,40 @@ func listenWake(ctx context.Context) error {
 			if !ok {
 				return fmt.Errorf("detector exited")
 			}
-			if ev == "ready" {
-				wakeStatus.Store("listening")
+			if ev == "ready" || ev == "pulse" {
+				deadline = time.After(6 * time.Second)
+				if ev == "ready" {
+					wakeStatus.Store("listening")
+				}
 				continue
 			}
-			if ev != "hey_grok" || !getLiveConfig().HeyGrok || !gate.accept(time.Now()) {
+			if ev != "hey_grok" {
+				continue
+			}
+			hits.Add(1)
+			if pending != nil {
+				blocked.Add(1)
+				continue
+			}
+			pending = time.After(150 * time.Millisecond)
+		case <-pending:
+			pending = nil
+			hold = vehicle(ctx, bus, true)
+			inhibit.Store(hold)
+		drain:
+			for {
+				select {
+				case m, ok := <-sig:
+					if !ok {
+						return fmt.Errorf("bus closed")
+					}
+					gate.signal(strings.TrimPrefix(m.Name, iface+"."), time.Now())
+				default:
+					break drain
+				}
+			}
+			if hold != "" || ctx.Err() != nil || !getLiveConfig().HeyGrok || !gate.accept(time.Now()) {
+				blocked.Add(1)
 				continue
 			}
 			callCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
@@ -205,6 +321,7 @@ func listenWake(ctx context.Context) error {
 				wakeStatus.Store("activation-error")
 				log.Printf("[WAKE] %v", call.Err)
 			} else {
+				activated.Add(1)
 				wakeStatus.Store("listening")
 			}
 		}

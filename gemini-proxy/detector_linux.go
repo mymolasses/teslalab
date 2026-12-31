@@ -88,7 +88,7 @@ func detect() error {
 	defer func() { _ = mic.Process.Kill(); _ = mic.Wait() }()
 	var frame [320]byte
 	ready := false
-	watchdog := time.AfterFunc(15*time.Second, func() { _ = mic.Process.Kill() })
+	watchdog := time.AfterFunc(6*time.Second, func() { _ = mic.Process.Kill() })
 	defer watchdog.Stop()
 	frames := 0
 	for {
@@ -100,7 +100,8 @@ func detect() error {
 		}
 		frames++
 		if frames%100 == 0 {
-			watchdog.Reset(15 * time.Second)
+			watchdog.Reset(6 * time.Second)
+			fmt.Println("pulse")
 		}
 		if !ready {
 			fmt.Println("ready")

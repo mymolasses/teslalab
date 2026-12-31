@@ -78,7 +78,7 @@ exit 1`, 4000);
     return healthReading && age>=0 && age<10000 ? healthReading.running : null;
   }
   const matchesProxy = (ps,cfg) => ps.running && compatibleVoice(ps) &&
-    ps.model === cfg.liveModel && ps.voice === cfg.voiceName && ps.system_prompt === cfg.systemPrompt && !!ps.has_api_key === !!cfg.apiKey;
+    !!ps.hey_grok===!!cfg.heyGrok && (ps.caption_offset_ms||0)===(cfg.captionOffset||0) && ps.model === cfg.liveModel && ps.voice === cfg.voiceName && ps.system_prompt === cfg.systemPrompt && !!ps.has_api_key === !!cfg.apiKey;
   function compatibleVoice(ps){
     return ps.api_version != null ? ps.api_version===1 :
       ps.version===TESLALAB_VERSION || /^3[.]3[.]\d+$/.test(ps.version);
@@ -92,6 +92,7 @@ exit 1`, 4000);
       bundle_ca_out: '/tmp/car-assist/ServicesCAsPrd.pem',
       gemini_api_key: cfg.apiKey || '',
       gemini_model: cfg.liveModel || DEFAULT_VOICE_CFG.liveModel,
+      hey_grok: !!cfg.heyGrok, caption_offset_ms: cfg.captionOffset||0,
       gemini_voice: cfg.voiceName || DEFAULT_VOICE_CFG.voiceName,
       system_prompt: cfg.systemPrompt || DEFAULT_VOICE_CFG.systemPrompt,
     };

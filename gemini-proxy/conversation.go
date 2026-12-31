@@ -149,6 +149,7 @@ func (r *router) nextTurn(id string, idx int, city string) {
 	}
 }
 func (s *sessionBridge) cancelTurn() {
+	s.releaseGuard()
 	s.cancel()
 	s.gemMu.Lock()
 	g := s.gemini

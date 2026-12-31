@@ -9,7 +9,7 @@ def check(ok,msg):
 digest=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
 check((dest/'SHA256SUMS').read_text()==digest(path)+'  '+path.name+'\n','archive SHA')
 original=json.loads((root/'tests/baseline/3.1.1.json').read_text())['files']
-previous=json.loads((root/'tests/baseline/3.4.2.json').read_text())['files']
+previous=json.loads((root/'tests/baseline/3.4.3.json').read_text())['files']
 check(set(original).issubset(previous),'legacy files missing from reference')
 with tempfile.TemporaryDirectory() as tmp:
     with tarfile.open(path) as archive:

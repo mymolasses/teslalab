@@ -90,12 +90,15 @@ func (s *sessionBridge) audioSubmitted(g *GeminiLiveClient, n int) {
 	defer c.mu.Unlock()
 	if c.start.IsZero() {
 		c.start = time.Now()
+		if start := s.firstStart.Swap(-1); start > 0 {
+			firstMS.Store(time.Since(time.Unix(0, start)).Milliseconds())
+		}
 		for i := range c.cues {
 			c.cues[i].at = c.start
 		}
 	}
 	c.pcm += int64(n)
-	blockWake(max(time.Second, min(30*time.Second, time.Until(c.due())+time.Second)))
+	s.guard(max(time.Second, min(30*time.Second, time.Until(c.due())+time.Second)))
 	s.schedule(g)
 }
 func (s *sessionBridge) schedule(g *GeminiLiveClient) {
@@ -103,9 +106,10 @@ func (s *sessionBridge) schedule(g *GeminiLiveClient) {
 	if c.timer != nil || len(c.cues) == 0 || c.start.IsZero() {
 		return
 	}
+	offset := time.Duration(max(-500, min(500, getLiveConfig().CaptionOffset))) * time.Millisecond
 	gen := c.generation
 	epoch := s.epoch.Load()
-	c.timer = time.AfterFunc(max(0, time.Until(c.cues[0].at)), func() {
+	c.timer = time.AfterFunc(max(0, time.Until(c.cues[0].at.Add(offset))), func() {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		if gen != c.generation {
@@ -117,7 +121,8 @@ func (s *sessionBridge) schedule(g *GeminiLiveClient) {
 		}
 		now := time.Now()
 		end := -1
-		for len(c.cues) > 0 && !c.cues[0].at.After(now) {
+		for len(c.cues) > 0 && !c.cues[0].at.Add(offset).After(now) {
+			lagMS.Store(now.Sub(c.cues[0].at.Add(offset)).Milliseconds())
 			end = c.cues[0].end
 			c.cues = c.cues[1:]
 		}
@@ -128,6 +133,9 @@ func (s *sessionBridge) schedule(g *GeminiLiveClient) {
 	})
 }
 func (s *sessionBridge) finishCaptions(flush bool) {
+	if !flush {
+		s.releaseGuard()
+	}
 	c := &s.captions
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -152,7 +160,7 @@ func (s *sessionBridge) drainCaptions(g *GeminiLiveClient, epoch uint64) {
 	c.mu.Lock()
 	var delay time.Duration
 	if n := len(c.cues); n > 0 {
-		delay = min(time.Until(c.cues[n-1].at), 1500*time.Millisecond)
+		delay = min(time.Until(c.cues[n-1].at.Add(time.Duration(getLiveConfig().CaptionOffset)*time.Millisecond)), min(4*time.Second, 500*time.Millisecond+time.Duration(c.pcm)*time.Second/192000))
 	}
 	c.mu.Unlock()
 	if delay > 0 && s.epoch.Load() == epoch {

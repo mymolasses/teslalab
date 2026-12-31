@@ -10,6 +10,7 @@ python3 package_variants.py
 node tests/layout.cjs
 node tests/settings.cjs
 node tests/voice343.cjs
+node tests/voice344.cjs
 node tests/resources.cjs
 node tests/rtc-profile.cjs
 node tests/rtc-loopback.cjs
