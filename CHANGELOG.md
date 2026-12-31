@@ -1,5 +1,11 @@
 # 更新日志 (Changelog)
 
+## 3.4.8
+
+- **轻量化拆包**：主发布包 `root-cockpit-deploy-3.4.8.tar.gz` 不再包含 `tailscale` / `tailscaled` 二进制（保留 `tailscale-kit/bin/*.sh` 管理脚本），体积由 `50M` 大幅缩减。
+- **Tailscale 按需下载部署**：新增 `POST /api/tailscale/install`，当车机未安装 `tailscaled` 时在 TeslaLab 页面显示「下载安装 Tailscale」按钮，点击后自动下载固定组件包 `tailscale-kit-amd64-1.106.6.tar.gz`、校验 SHA-256、记账注册 XPin（零读 `xpin/exceptions`）并自动启动 `tailscaled` + `sshd2222`；已安装则照常保留并自动启动。
+- 修复 `install-cockpit.sh` 中 `pkill -9 -f` 误杀包含该参数字符串的 SSH 会话问题（改为 `[c]ockpit-supervisor.sh` 字符类匹配）。
+
 ## 3.4.7
 
 - **紧急修复 Kernel Panic**：彻底移除 `xpin_register.sh`、`cockpit-supervisor.sh`、`patch_region_unlock.sh`、`patch_am_native.sh`、`patch_dashcam_limit.sh`、`patch_sr_enhance.sh`、`install_teslahook.sh`、`patch_grok_doubao.sh` 中对 `/sys/kernel/security/xpin/exceptions` 的读取，避免触发 Tesla `5.4.302-INFOZ` 内核 `xpin_sb_collect_exceptions` / `dentry_path` 栈溢出 Panic。

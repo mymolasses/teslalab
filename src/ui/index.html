@@ -681,7 +681,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
         <div class="brand-icon">TL</div>
         <div class="brand-meta">
           <div class="brand-title">TeslaLab</div>
-          <span class="brand-ver" id="appVerTag">v3.4.7</span>
+          <span class="brand-ver" id="appVerTag">v3.4.8</span>
         </div>
       </div>
       <button class="side-toggle-btn" onclick="toggleSidebar()" title="收起侧栏">
@@ -831,7 +831,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
                 <div class="card-title">Apple Music 无损<span class="ver-tag" id="ver-am_native">v1.6.0</span></div>
                 <span class="badge off" id="ov-am-badge"><span class="dot"></span>检测中</span>
               </div>
-              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.4.7 双语逐字歌词</div>
+              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.4.8 双语逐字歌词</div>
             </div>
             <div class="btn-row">
               <button class="btn primary sm" id="amPatchApplyBtn" onclick="applyAmNative(true)">应用补丁</button>
@@ -2012,9 +2012,9 @@ async function refreshStatus(manual = true) {
         tsBtn.className = 'btn sm';
         tsBtn.onclick = () => svcAction('tailscale', 'start');
       } else {
-        tsBtn.textContent = 'Tailscale (未安装)';
-        tsBtn.className = 'btn sm';
-        tsBtn.onclick = () => toast('车机未安装 tailscaled，请使用左侧「快捷终端」或 SSH 维护');
+        tsBtn.textContent = '下载安装 Tailscale';
+        tsBtn.className = 'btn primary sm';
+        tsBtn.onclick = () => installTailscale();
       }
     }
     const vncBtn = document.getElementById('vncActionBtn');
@@ -2381,7 +2381,7 @@ function setAmWidthPreset(v) {
   if (wv) wv.textContent = v + ' px';
 }
 async function applyAmNative(restart) {
-  if (restart && !confirm('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.4.7 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
+  if (restart && !confirm('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.4.8 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
   toast('正在应用 Apple Music 原生补丁...');
   const r = await api('/api/am_native/apply', { restart, cardWidth:Number(document.getElementById('amWidth').value) });
   logAction('Apple Music 原生补丁: ' + (r.ok ? '成功' : ('失败 ' + r.error)) + '\n' + (r.output || ''));
@@ -3239,6 +3239,26 @@ function renderTsQr() {
   if (box) {
     const svg = qrText ? _qrGen(qrText) : '';
     box.innerHTML = svg || '<span style="font-size:12.5px;color:#666;text-align:center;padding:8px;">暂无二维码</span>';
+  }
+}
+
+async function installTailscale() {
+  if (!confirm('当前车机未安装 Tailscale 组件（约 39 MB）。确认从远程源下载并自动校验安装、启动 tailscaled 与 SSH(2222)？')) return;
+  const btn = document.getElementById('tsActionBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '下载安装中...'; }
+  toast('正在下载并安装 Tailscale 组件（约 39 MB）...');
+  try {
+    const r = await api('/api/tailscale/install', {});
+    if (r.ok) {
+      toast('Tailscale 安装并启动成功');
+      setTimeout(() => { if (typeof loadOverview === 'function') loadOverview(); }, 1200);
+    } else {
+      toast('安装失败: ' + (r.error || r.output || '未知错误'));
+    }
+  } catch (e) {
+    toast('安装失败: ' + e.message);
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 

@@ -13,7 +13,7 @@ const FC_PROXY_PORT = parseInt(process.env.COCKPIT_FC_PORT || '14567', 10);
 const HOST = process.env.COCKPIT_HOST || '127.0.0.1';
 const TESLA_HOME = process.env.TESLA_HOME || '/home/tesla';
 const SCRIPTS_DIR = process.env.COCKPIT_SCRIPTS || '/run/cockpit/scripts';
-const TESLALAB_VERSION = '3.4.7';
+const TESLALAB_VERSION = '3.4.8';
 const MODULE_VERSIONS = {
   teslalab: TESLALAB_VERSION,
   gemini_proxy: TESLALAB_VERSION,
@@ -2033,6 +2033,61 @@ timeout 6 "$TS_CLI" --socket="$SOCK" up --hostname=tesla-mcu --accept-dns=false 
     const combined = (r.out || '') + '\n' + (r.err || '');
     const m = combined.match(/https:\/\/login\.tailscale\.com\/[^\s"'<>]+/);
     sendJSON(res, 200, { ok: !!m, authUrl: m ? m[0] : '', output: combined.trim().slice(0, 400) });
+    return;
+  }
+
+  if (p === '/api/tailscale/install' && req.method === 'POST') {
+    const b = await readBody(req).catch(() => ({}));
+    const defaultUrl = 'https://github.com/mymolasses/teslalab/releases/download/tailscale-1.106.6/tailscale-kit-amd64-1.106.6.tar.gz';
+    const expectedSha = '30a48129bf324bb4e33fab694cf4b8ef24efbc540764e31b09c78817e3a17ce9';
+    const customUrl = typeof b.url === 'string' && /^https?:\/\/[^\s'"]+$/.test(b.url.trim()) ? b.url.trim() : '';
+    const r = await runSh(`
+set -e
+TS_BIN_DIR="/home/tesla/tailscale-kit/bin"
+URL_FILE="/home/tesla/tailscale-kit/download.url"
+DL_URL="${customUrl}"
+if [ -z "$DL_URL" ] && [ -s "$URL_FILE" ]; then
+  DL_URL=$(head -n1 "$URL_FILE" | tr -d '\\r\\n ')
+fi
+[ -n "$DL_URL" ] || DL_URL="${defaultUrl}"
+EXPECTED_SHA="${customUrl ? '' : expectedSha}"
+TMP_TGZ="/tmp/ts-kit-dl.$$.tar.gz"
+TMP_DIR="/tmp/ts-kit-ext.$$"
+cleanup() { rm -rf "$TMP_TGZ" "$TMP_DIR"; }
+trap cleanup EXIT
+mkdir -p "$TS_BIN_DIR" "$TMP_DIR" /home/tesla/tailscale-kit/state /home/tesla/tailscale-kit/run /home/tesla/tailscale-kit/log
+if command -v curl >/dev/null 2>&1; then
+  curl -fSL --retry 2 --connect-timeout 15 --max-time 240 -o "$TMP_TGZ" "$DL_URL"
+elif command -v wget >/dev/null 2>&1; then
+  wget --tries=2 --timeout=30 -O "$TMP_TGZ" "$DL_URL"
+else
+  echo "ERR: 缺少 curl/wget" >&2; exit 1
+fi
+if [ -n "$EXPECTED_SHA" ]; then
+  GOT_SHA=$(sha256sum "$TMP_TGZ" | awk '{print $1}')
+  if [ "$GOT_SHA" != "$EXPECTED_SHA" ]; then
+    echo "ERR: SHA256 不匹配 got=$GOT_SHA exp=$EXPECTED_SHA" >&2; exit 1
+  fi
+fi
+tar -xzf "$TMP_TGZ" -C "$TMP_DIR"
+for f in tailscale tailscaled; do
+  [ -f "$TMP_DIR/$f" ] || { echo "ERR: 包内缺少 $f" >&2; exit 1; }
+  cp -f "$TMP_DIR/$f" "$TS_BIN_DIR/$f.new"
+  chmod 0755 "$TS_BIN_DIR/$f.new"
+  mv -f "$TS_BIN_DIR/$f.new" "$TS_BIN_DIR/$f"
+done
+if [ -f /run/cockpit/scripts/xpin_register.sh ]; then
+  sh /run/cockpit/scripts/xpin_register.sh "$TS_BIN_DIR/tailscale" "$TS_BIN_DIR/tailscaled" || true
+fi
+if [ -f "$TS_BIN_DIR/start-tailscaled.sh" ]; then
+  sh "$TS_BIN_DIR/start-tailscaled.sh" || true
+fi
+if [ -f "$TS_BIN_DIR/start-sshd.sh" ]; then
+  sh "$TS_BIN_DIR/start-sshd.sh" || true
+fi
+echo "OK: tailscale installed and started from $DL_URL"
+`, 260000);
+    sendJSON(res, r.ok ? 200 : 500, { ok: !!r.ok, output: (r.out || '').trim(), error: (r.err || '').trim() });
     return;
   }
 

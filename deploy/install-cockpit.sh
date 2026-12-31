@@ -23,11 +23,11 @@ if [ -f "${RUN_DIR}/supervisor.pid" ]; then
     [ -n "$OLD_SUP" ] && pkill -9 -P "$OLD_SUP" 2>/dev/null || true
     [ -n "$OLD_SUP" ] && kill -9 "$OLD_SUP" 2>/dev/null || true
 fi
-pkill -9 -f "cockpit-supervisor.sh" >/dev/null 2>&1 || true
-pkill -9 -f "cockpit-exec-proxy.sh" >/dev/null 2>&1 || true
-pkill -9 -f "cockpit-netns-bridge" >/dev/null 2>&1 || true
-pkill -9 -f "cockpit-bridge.sock" >/dev/null 2>&1 || true
-pkill -9 -f "media9000-bridge.sock" >/dev/null 2>&1 || true
+pkill -9 -f "[c]ockpit-supervisor.sh" >/dev/null 2>&1 || true
+pkill -9 -f "[c]ockpit-exec-proxy.sh" >/dev/null 2>&1 || true
+pkill -9 -f "[c]ockpit-netns-bridge" >/dev/null 2>&1 || true
+pkill -9 -f "[c]ockpit-bridge.sock" >/dev/null 2>&1 || true
+pkill -9 -f "[m]edia9000-bridge.sock" >/dev/null 2>&1 || true
 if [ -f "${RUN_DIR}/cockpit.pid" ]; then
     OLD_PID=$(cat "${RUN_DIR}/cockpit.pid" 2>/dev/null || true)
     [ -n "$OLD_PID" ] && kill -9 "$OLD_PID" 2>/dev/null || true
