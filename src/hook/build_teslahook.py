@@ -105,7 +105,7 @@ def build_so():
         elif sym["bind"] == 1 and sym["shndx"] == 0 and sym["name"]:
             externs.append((i, sym))
 
-    assert len(exported) == 13, f"Expected 13 exported hooks, got {len(exported)}: {[s['name'] for _, s in exported]}"
+    assert len(exported) == 33, f"Expected 33 exported hooks, got {len(exported)}: {[s['name'] for _, s in exported]}"
     assert [s["name"] for _, s in externs] == ["dlsym"], f"Unexpected externs: {[s['name'] for _, s in externs]}"
 
     # Build .dynstr

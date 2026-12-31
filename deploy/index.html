@@ -681,7 +681,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
         <div class="brand-icon">TL</div>
         <div class="brand-meta">
           <div class="brand-title">TeslaLab</div>
-          <span class="brand-ver" id="appVerTag">v3.4.0</span>
+          <span class="brand-ver" id="appVerTag">v3.4.1</span>
         </div>
       </div>
       <button class="side-toggle-btn" onclick="toggleSidebar()" title="收起侧栏">
@@ -831,7 +831,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
                 <div class="card-title">Apple Music 无损<span class="ver-tag" id="ver-am_native">v1.6.0</span></div>
                 <span class="badge off" id="ov-am-badge"><span class="dot"></span>检测中</span>
               </div>
-              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.4.0 双语逐字歌词</div>
+              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.4.1 双语逐字歌词</div>
             </div>
             <div class="btn-row">
               <button class="btn primary sm" id="amPatchApplyBtn" onclick="applyAmNative(true)">应用补丁</button>
@@ -1252,6 +1252,20 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
           </div>
           <div class="logbox" id="dvLog" style="margin-top:12px;">输入 Key 点击查询或写入。</div>
         </div>
+
+        <div class="card" style="margin-top:16px;">
+          <div class="card-head">
+            <div class="card-title">SR 显示增强（lane-smooth-tesla）</div>
+            <span class="badge off" id="srBadge"><span class="dot"></span>检测中</span>
+          </div>
+          <div class="card-desc">零 Python 依赖纯内存 bind-mount：`libApVizGodot.so.1.0.0`（28 处补丁 + 代码页）与 `ap_visualization.zip`（4 处 shader / 配色）。仅匹配 `2026.26.200.11`（非 fsd-cn）精确 SHA-256，需 P 档切换并自动重启 `apviz`（全程保持 `XPIN=1`）。</div>
+          <div class="btn-row" style="align-items:center;gap:10px;flex-wrap:wrap;">
+            <button class="btn primary sm" id="srEnableBtn" onclick="srAction('apply')">启用 SR 显示增强</button>
+            <button class="btn danger sm" id="srDisableBtn" onclick="srAction('restore')">恢复原厂 SR</button>
+            <button class="btn sm" onclick="srLoadStatus()">刷新状态</button>
+            <span class="mono" id="srMeta" style="font-size:12px;color:var(--muted);"></span>
+          </div>
+        </div>
       </section>
 
       <!-- 3. 抓包控制台 -->
@@ -1553,6 +1567,7 @@ function switchPage(p) {
   document.querySelectorAll('.page').forEach(x => x.classList.toggle('active', x.id === 'page-' + p));
   document.getElementById('pageTitle').textContent = pageTitles[p] || p;
   if (p === 'fsd') loadApeStatus(false);
+  if (p === 'patches') srLoadStatus();
   if (p === 'services') loadSVList();
   if (p === 'terminal') loadTermHist();
   if (p === 'toolbox') tbLoadStatus();
@@ -2343,7 +2358,7 @@ function setAmWidthPreset(v) {
   if (wv) wv.textContent = v + ' px';
 }
 async function applyAmNative(restart) {
-  if (restart && !confirm('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.4.0 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
+  if (restart && !confirm('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.4.1 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
   toast('正在应用 Apple Music 原生补丁...');
   const r = await api('/api/am_native/apply', { restart, cardWidth:Number(document.getElementById('amWidth').value) });
   logAction('Apple Music 原生补丁: ' + (r.ok ? '成功' : ('失败 ' + r.error)) + '\n' + (r.output || ''));
@@ -2890,6 +2905,9 @@ const PRELOAD_HOOK_ITEMS = [
   { key: 'am_send_lyrics',  group: 'Apple Music', name: 'Apple Music 转发逐字歌词',  sym: 'ChromiumAppSourceController::onSendLyrics',              flag: '/run/cockpit/hook_disable_am_send_lyrics',  note: '转发至 QQMusicWebSourceController 渲染' },
   { key: 'geofence',        group: '高级开关', name: '解除服务模式地理围栏',         sym: 'VehicleUtils::isServiceModeAllowedOutsideGeofence',      flag: '/run/cockpit/hook_enable_geofence',         note: '存在标志文件时返回 true' },
   { key: 'block_ota',       group: '高级开关', name: '屏蔽软件页自动查询 OTA',       sym: 'VersionInfoAndReleaseNotes::shouldRequestCurrentServiceFirmare', flag: '/run/cockpit/hook_block_ota',       note: '存在标志文件时返回 false' },
+  { key: 'fullscreen_in_gear', group: '高级开关', name: '挡内应用/剧场全屏',         sym: 'VehicleUtils::fullscreenAppsInGearAllowed',              flag: '/run/cockpit/hook_enable_fullscreen_in_gear', note: '挡内显示剧场/应用全屏按钮' },
+  { key: 'fsd_full',           group: '高级开关', name: 'FSD 驻车启动与完整能力',    sym: 'VehicleUtils/DasUtils (9 个 FSD 判定符号)',              flag: '/run/cockpit/hook_enable_fsd_full',         note: '放开驻车启动/面板启动/自动启用/目的地行为' },
+  { key: 'camera_full',        group: '高级开关', name: '全量摄像头能力放开',        sym: 'VehicleUtils/WebCamSettings (10 个摄像头符号)',          flag: '/run/cockpit/hook_enable_camera_full',      note: 'GUI 侧全放开（哨兵预览/自拍/座舱/照相亭）' },
 ];
 
 function renderPreloadItems(hf) {
@@ -3787,6 +3805,31 @@ Array.from({length:39},(_,i)=>{let x=i*7.6,h=(6+Math.abs(Math.sin(i*.39))*47+Mat
   return {close,resources:mountResources(summary)};
 })();
 // END dashboard
+
+// ---- SR 显示增强独立开关 ----
+async function srLoadStatus() {
+  try {
+    const d = await api('/api/sr_enhance');
+    const b = document.getElementById('srBadge');
+    const m = document.getElementById('srMeta');
+    if (b) {
+      b.className = 'badge ' + (d.enabled ? 'on' : 'off');
+      b.innerHTML = `<span class="dot"></span>${d.enabled ? '已启用' : '原厂默认'}`;
+    }
+    if (m) m.textContent = `基线: ${d.baseline || '-'} · XPIN=${d.xpin || '-'}`;
+  } catch {}
+}
+async function srAction(act) {
+  const label = act === 'apply' ? '启用 SR 显示增强（需 P 档，会重启 apviz 约 2 秒）' : '恢复原厂 SR 显示（需 P 档，会重启 apviz）';
+  if (!confirm(`确认${label}？`)) return;
+  toast(act === 'apply' ? '正在校验基线并应用 SR 增强...' : '正在恢复原厂 SR...');
+  try {
+    const d = await api('/api/sr_enhance', { action: act });
+    if (!d.ok) { toast(d.error || '操作失败'); return; }
+    toast(act === 'apply' ? 'SR 显示增强已启用' : '已恢复原厂 SR');
+    srLoadStatus();
+  } catch { toast('请求失败'); }
+}
 
 // ---- 工程工具箱 (Toolbox) ----
 const TB_MODE_DEFS = [

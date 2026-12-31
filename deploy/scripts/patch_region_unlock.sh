@@ -22,13 +22,16 @@ LIB_DIR="/usr/tesla/UI/lib"
 BIN_DIR="/usr/tesla/UI/bin"
 GUI_NAME="libQtCarGUI.so.1.0.0"
 VAPI_NAME="libQtCarVAPI.so.1.0.0"
+UTILS_NAME="libQtCarUtils.so.1.0.0"
 CS_NAME="QtCarServer"
 GUI_ORIG="${LIB_DIR}/${GUI_NAME}"
 VAPI_ORIG="${LIB_DIR}/${VAPI_NAME}"
+UTILS_ORIG="${LIB_DIR}/${UTILS_NAME}"
 CS_ORIG="${BIN_DIR}/${CS_NAME}"
 WRC_ORIG="/usr/bin/webrtc-comms"
 GUI_V2="/run/${GUI_NAME}.v2"
 VAPI_V2="/run/${VAPI_NAME}.v2"
+UTILS_V2="/run/${UTILS_NAME}.v2"
 CS_V2="/run/${CS_NAME}.v2"
 WRC_V2="/run/webrtc-comms.v2"
 XPIN_ENFORCE="/sys/kernel/security/xpin/enforce"
@@ -39,10 +42,8 @@ PATCH_JMP27="eb27"
 PATCH_WRC_WIFI="eb5e"
 PATCH_SUMMON_TRAVEL="c7431800007a449090909090909090909090"
 PATCH_SUMMON_PROX="c7431c00007a449090909090909090909090"
-PATCH_PHONE_LOC_CAR="4c8b7c24084c89ffe8ff8501000f104424580f114424384c89ffe86d20e7ff48b80000000000000840488944242890"
-PATCH_GOAL_LOC_CAR="c5fb10442420c5fb104c24284c8d2dcde7bd00909090909090909090909090"
-PATCH_SKIP_WGS_SHIFT="eb93"
-PATCH_IN_SUMMON_RANGE="b00190909090"
+PATCH_UTILS_NO_RESTART="b801000000"
+ORIG_UTILS_NO_RESTART="e8a474e3ff"
 PATCH_WIFI_SAP_COEXIST="41f6442434000f857a0f0000"
 ORIG_WIFI_SAP_COEXIST="41f6442434010f857a0f0000"
 PATCH_SEAT_KEEP_PANEL_1="e91d04000090"
@@ -130,102 +131,27 @@ patch_summon_1000m() {
     return 0
 }
 
-patch_phone_loc_car() {
-    # 47B: RemoteSummon::deviceLocationUpdated @ file 0x0098a2b4 (VA 0x0098b2b4)
-    # 替换为 CarAPIUtils::getEstimatedWGSLoc() 车机坐标 + accuracy = 3.0m
-    _f="$1"; _off="0x0098a2b4"
-    _exp="31ffe8d542280084c074244c8b7c24084889ee4c89ffe8b19ee6ffc5f9104424584c89ffc5f911442438e85d20e7ff"
-    _cur=$(read_hex_n "$_f" "$_off" 47)
-    if [ "$_cur" = "$PATCH_PHONE_LOC_CAR" ]; then
-        echo "OK (already) $(basename "$_f") SummonPhoneLocToCar @ ${_off}: carGPS+3.0m"
+patch_utils_no_restart() {
+    # 5B: libQtCarUtils.so.1.0.0 @ file 0x47cf67 (4706215) — tesla-rootssh summon 组
+    # 配置变化不自动重启 QtCar
+    _f="$1"; _off="0x47cf67"
+    _cur=$(read_hex_n "$_f" "$_off" 5)
+    if [ "$_cur" = "$PATCH_UTILS_NO_RESTART" ]; then
+        echo "OK (already) $(basename "$_f") ConfigNoRestart @ ${_off}: ${_cur}"
         return 0
     fi
-    if [ "$_cur" != "$_exp" ]; then
-        echo "ABORT $(basename "$_f") SummonPhoneLocToCar @ ${_off}: got=${_cur}"
-        return 1
-    fi
-    _dec=$(printf '%d' "$_off")
-    printf '\x4c\x8b\x7c\x24\x08\x4c\x89\xff\xe8\xff\x85\x01\x00\x0f\x10\x44\x24\x58\x0f\x11\x44\x24\x38\x4c\x89\xff\xe8\x6d\x20\xe7\xff\x48\xb8\x00\x00\x00\x00\x00\x00\x08\x40\x48\x89\x44\x24\x28\x90' | dd of="$_f" bs=1 seek="$_dec" count=47 conv=notrunc 2>/dev/null
-    _after=$(read_hex_n "$_f" "$_off" 47)
-    if [ "$_after" != "$PATCH_PHONE_LOC_CAR" ]; then
-        echo "FAIL verify $(basename "$_f") SummonPhoneLocToCar @ ${_off}: after=${_after}"
-        return 1
-    fi
-    echo "OK $(basename "$_f") SummonPhoneLocToCar @ ${_off}: -> carGPS+3.0m (47B)"
-    return 0
-}
-
-patch_goal_loc_car() {
-    # 31B: RemoteSummon CAPI_summonGoalLocation @ file 0x00989920 (VA 0x0098a920)
-    # 改读入口栈上已对齐的车机 GPS (0x20/0x28(%rsp))，消除 goal 与 phone 的 587.4m 火星偏移
-    _f="$1"; _off="0x00989920"
-    _exp="c5fb11642418c5fb116c24104c8d2dcde7bd00c5fb104c2418c5fb10442410"
-    _cur=$(read_hex_n "$_f" "$_off" 31)
-    if [ "$_cur" = "$PATCH_GOAL_LOC_CAR" ]; then
-        echo "OK (already) $(basename "$_f") SummonGoalLocToCar @ ${_off}: carGPS"
+    if [ "$_cur" != "$ORIG_UTILS_NO_RESTART" ]; then
+        echo "SKIP $(basename "$_f") ConfigNoRestart @ ${_off}: got=${_cur} exp=${ORIG_UTILS_NO_RESTART}"
         return 0
     fi
-    if [ "$_cur" != "$_exp" ]; then
-        echo "ABORT $(basename "$_f") SummonGoalLocToCar @ ${_off}: got=${_cur}"
-        return 1
-    fi
     _dec=$(printf '%d' "$_off")
-    printf '\xc5\xfb\x10\x44\x24\x20\xc5\xfb\x10\x4c\x24\x28\x4c\x8d\x2d\xcd\xe7\xbd\x00\x90\x90\x90\x90\x90\x90\x90\x90\x90\x90\x90\x90' | dd of="$_f" bs=1 seek="$_dec" count=31 conv=notrunc 2>/dev/null
-    _after=$(read_hex_n "$_f" "$_off" 31)
-    if [ "$_after" != "$PATCH_GOAL_LOC_CAR" ]; then
-        echo "FAIL verify $(basename "$_f") SummonGoalLocToCar @ ${_off}: after=${_after}"
+    printf '\xb8\x01\x00\x00\x00' | dd of="$_f" bs=1 seek="$_dec" count=5 conv=notrunc 2>/dev/null
+    _after=$(read_hex_n "$_f" "$_off" 5)
+    if [ "$_after" != "$PATCH_UTILS_NO_RESTART" ]; then
+        echo "FAIL verify $(basename "$_f") ConfigNoRestart @ ${_off}: after=${_after}"
         return 1
     fi
-    echo "OK $(basename "$_f") SummonGoalLocToCar @ ${_off}: -> carGPS (31B)"
-    return 0
-}
-
-patch_skip_wgs_shift() {
-    # 2B: CarAPIUtils::getEstimatedWGSLoc @ file 0x009a29cb (VA 0x009a39cb)
-    # 74 93 (je return) -> eb 93 (jmp return)，跳过国行二次火星坐标偏移(587.4m)，彻底解除 PhoneIsTooFar
-    _f="$1"; _off="0x009a29cb"
-    _cur=$(read_hex_n "$_f" "$_off" 2)
-    if [ "$_cur" = "$PATCH_SKIP_WGS_SHIFT" ]; then
-        echo "OK (already) $(basename "$_f") SkipWgsDoubleShift @ ${_off}: ${_cur}"
-        return 0
-    fi
-    if [ "$_cur" != "7493" ]; then
-        echo "ABORT $(basename "$_f") SkipWgsDoubleShift @ ${_off}: got=${_cur} expected=7493"
-        return 1
-    fi
-    _dec=$(printf '%d' "$_off")
-    printf '\xeb\x93' | dd of="$_f" bs=1 seek="$_dec" count=2 conv=notrunc 2>/dev/null
-    _after=$(read_hex_n "$_f" "$_off" 2)
-    if [ "$_after" != "$PATCH_SKIP_WGS_SHIFT" ]; then
-        echo "FAIL verify $(basename "$_f") SkipWgsDoubleShift @ ${_off}: after=${_after}"
-        return 1
-    fi
-    echo "OK $(basename "$_f") SkipWgsDoubleShift @ ${_off}: ${_cur} -> ${_after}"
-    return 0
-}
-
-patch_in_summon_range() {
-    # 6B: AuthenticationStatusMessage::processMessage @ file 0x00ce68f3 (VA 0x00ce78f3)
-    # 跳过 CAN byte[5] bit 2 (VCSEC 蓝牙测距)，强制 VAPI_deviceInSummonRange = true
-    _f="$1"; _off="0x00ce68f3"
-    _exp="c0e80283e001"
-    _cur=$(read_hex_n "$_f" "$_off" 6)
-    if [ "$_cur" = "$PATCH_IN_SUMMON_RANGE" ]; then
-        echo "OK (already) $(basename "$_f") DeviceInSummonRange @ ${_off}: always true"
-        return 0
-    fi
-    if [ "$_cur" != "$_exp" ]; then
-        echo "ABORT $(basename "$_f") DeviceInSummonRange @ ${_off}: got=${_cur}"
-        return 1
-    fi
-    _dec=$(printf '%d' "$_off")
-    printf '\xb0\x01\x90\x90\x90\x90' | dd of="$_f" bs=1 seek="$_dec" count=6 conv=notrunc 2>/dev/null
-    _after=$(read_hex_n "$_f" "$_off" 6)
-    if [ "$_after" != "$PATCH_IN_SUMMON_RANGE" ]; then
-        echo "FAIL verify $(basename "$_f") DeviceInSummonRange @ ${_off}: after=${_after}"
-        return 1
-    fi
-    echo "OK $(basename "$_f") DeviceInSummonRange @ ${_off}: -> true (6B)"
+    echo "OK $(basename "$_f") ConfigNoRestart @ ${_off}: ${_cur} -> ${_after}"
     return 0
 }
 
@@ -440,11 +366,8 @@ count_patched() {
 
     check_hex "$CS_ORIG"   0x00c24630 6 "$PATCH_RET1"  && _cnt=$((_cnt+1))
     check_hex "$CS_ORIG"   0x00c183f7 2 "$PATCH_JMP27" && _cnt=$((_cnt+1))
-    check_hex "$CS_ORIG"   0x0098a2b4 47 "$PATCH_PHONE_LOC_CAR" && _cnt=$((_cnt+1))
-    check_hex "$CS_ORIG"   0x00989920 31 "$PATCH_GOAL_LOC_CAR"  && _cnt=$((_cnt+1))
-    check_hex "$CS_ORIG"   0x009a29cb 2  "$PATCH_SKIP_WGS_SHIFT" && _cnt=$((_cnt+1))
 
-    check_hex "$VAPI_ORIG" 0x00ce68f3 6 "$PATCH_IN_SUMMON_RANGE" && _cnt=$((_cnt+1))
+    check_hex "$UTILS_ORIG" 0x47cf67 5 "$PATCH_UTILS_NO_RESTART" && _cnt=$((_cnt+1))
 
     check_hex "$WRC_ORIG"  0x008ed180 2 "$PATCH_WRC_WIFI" && _cnt=$((_cnt+1))
     echo "$_cnt"
@@ -516,7 +439,7 @@ if [ "$MODE" = "--status" ]; then
     echo "wifi_summon_fw=${_wf}"
     echo "dashcam_sentinel=${_ds}"
     echo "patched=${_pc}"
-    echo "total=14"
+    echo "total=11"
     echo "xpin=${_xp}"
     exit 0
 fi
@@ -528,9 +451,10 @@ if [ "$MODE" = "--restore" ]; then
     sv stop /service/webrtc-comms 2>/dev/null || true
     umount -l "$GUI_ORIG" 2>/dev/null || true
     umount -l "$VAPI_ORIG" 2>/dev/null || true
+    umount -l "$UTILS_ORIG" 2>/dev/null || true
     umount -l "$CS_ORIG" 2>/dev/null || true
     umount -l "$WRC_ORIG" 2>/dev/null || true
-    rm -f "$GUI_V2" "$VAPI_V2" "$CS_V2" "$WRC_V2" "$DASH_SENTINEL"
+    rm -f "$GUI_V2" "$VAPI_V2" "$UTILS_V2" "$CS_V2" "$WRC_V2" "$DASH_SENTINEL"
     iptables -C WEBCAM -o wlan0 -m cgroup --cgroup 65794 -j DROP 2>/dev/null \
         || iptables -A WEBCAM -o wlan0 -m cgroup --cgroup 65794 -j DROP 2>/dev/null || true
     sv start /service/webrtc-comms 2>/dev/null || true
@@ -565,7 +489,7 @@ if [ "$MODE" = "--apply" ]; then
     CS_STOPPED=0
     if is_mounted "$CS_ORIG"; then
         CS_TGT="$CS_ORIG"
-        if ! check_hex "$CS_TGT" 0x00c24630 6 "$PATCH_RET1" || ! check_hex "$CS_TGT" 0x00c183f7 2 "$PATCH_JMP27" || ! check_hex "$CS_TGT" 0x0098a2b4 47 "$PATCH_PHONE_LOC_CAR" || ! check_hex "$CS_TGT" 0x00989920 31 "$PATCH_GOAL_LOC_CAR" || ! check_hex "$CS_TGT" 0x009a29cb 2 "$PATCH_SKIP_WGS_SHIFT"; then
+        if ! check_hex "$CS_TGT" 0x00c24630 6 "$PATCH_RET1" || ! check_hex "$CS_TGT" 0x00c183f7 2 "$PATCH_JMP27"; then
             sv stop /service/qtcar-carserver 2>/dev/null || true
             CS_STOPPED=1
         fi
@@ -574,6 +498,16 @@ if [ "$MODE" = "--apply" ]; then
         chmod 0755 "$CS_V2"
         CS_TGT="$CS_V2"
         CS_NEW=1
+    fi
+
+    UTILS_NEW=0
+    if is_mounted "$UTILS_ORIG"; then
+        UTILS_TGT="$UTILS_ORIG"
+    else
+        cp -p "$UTILS_ORIG" "$UTILS_V2"
+        chmod 0755 "$UTILS_V2"
+        UTILS_TGT="$UTILS_V2"
+        UTILS_NEW=1
     fi
 
     VAPI_NEW=0
@@ -610,26 +544,25 @@ if [ "$MODE" = "--apply" ]; then
 
     patch_ret1  "$CS_TGT"   "hasWebcamLocale"                0x00c24630 "55534883ec28"
     patch_jmp27 "$CS_TGT"   "hasMobileDashcamViewer(CN->OK)" 0x00c183f7
-    patch_phone_loc_car "$CS_TGT"
-    patch_goal_loc_car "$CS_TGT"
-    patch_skip_wgs_shift "$CS_TGT"
 
-    patch_in_summon_range "$VAPI_TGT"
+    patch_utils_no_restart "$UTILS_TGT"
     patch_seat_force_list "$VAPI_TGT" "ForceSeatUI_VAPI" "$SEAT_VAPI_JE_LIST"
 
     patch_webrtc_wifi "$WRC_TGT"
 
     # 3. 若本次新建了 .v2 副本，则先注册进 XPin 白名单再 mount --bind（全程恢复 XPIN=1）
-    if [ "$GUI_NEW" -eq 1 ] || [ "$CS_NEW" -eq 1 ] || [ "$VAPI_NEW" -eq 1 ] || [ "$WRC_NEW" -eq 1 ]; then
+    if [ "$GUI_NEW" -eq 1 ] || [ "$CS_NEW" -eq 1 ] || [ "$VAPI_NEW" -eq 1 ] || [ "$UTILS_NEW" -eq 1 ] || [ "$WRC_NEW" -eq 1 ]; then
         _reg=""
         [ "$GUI_NEW" -eq 1 ] && _reg="$_reg $GUI_V2"
         [ "$CS_NEW" -eq 1 ] && _reg="$_reg $CS_V2"
         [ "$VAPI_NEW" -eq 1 ] && _reg="$_reg $VAPI_V2"
+        [ "$UTILS_NEW" -eq 1 ] && _reg="$_reg $UTILS_V2"
         [ "$WRC_NEW" -eq 1 ] && _reg="$_reg $WRC_V2"
         # shellcheck disable=SC2086
         register_xpin_exceptions $_reg
         [ "$GUI_NEW" -eq 1 ] && mount --bind "$GUI_V2" "$GUI_ORIG"
         [ "$VAPI_NEW" -eq 1 ] && mount --bind "$VAPI_V2" "$VAPI_ORIG"
+        [ "$UTILS_NEW" -eq 1 ] && mount --bind "$UTILS_V2" "$UTILS_ORIG"
         if [ "$CS_NEW" -eq 1 ]; then
             sv stop /service/qtcar-carserver 2>/dev/null || true
             mount --bind "$CS_V2" "$CS_ORIG"
@@ -657,7 +590,7 @@ if [ "$MODE" = "--apply" ]; then
     fi
 
     [ -r "$XPIN_ENFORCE" ] && echo "XPIN=$(cat "$XPIN_ENFORCE" 2>/dev/null || echo '-')"
-    echo "PATCHED=$(count_patched)/14 (LD_PRELOAD=8_syms)"
+    echo "PATCHED=$(count_patched)/11 (LD_PRELOAD=33_syms)"
 
     if [ "$DO_RESTART" -eq 1 ]; then
         sv restart webrtc-comms qtcar-carserver qtcar-vehicle qtcar

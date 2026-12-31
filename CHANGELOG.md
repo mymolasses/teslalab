@@ -4,6 +4,13 @@
 
 ---
 
+## 3.4.1
+
+- 新增 3 个 `LD_PRELOAD` 独立热开关（`libteslahook.so` 升至 33 个导出符号，默认关闭）：挡内应用/剧场全屏、FSD 驻车启动与完整能力（9 符号）、GUI 侧全量摄像头能力放开（10 符号）。
+- 召唤补丁对齐 `tesla-rootssh` 的 `summon` 组：移除旧的 4 处坐标偏移/测距补丁，保留 2 处 `1000.0f` 限值，新增 `libQtCarUtils.so.1.0.0` `0x47cf67` 配置变化不自动重启补丁（总计 11 项）。
+- 新增 SR 显示增强（`lane-smooth-tesla`）零 Python 依赖独立开关 `deploy/scripts/patch_sr_enhance.sh`（15.6 KB，含 `libApVizGodot.so.1.0.0` 与 `ap_visualization.zip` 双 SHA-256 校验、XPin 白名单与 P 档安全锁），接入 `/api/sr_enhance` 与「SO 与 Preload」独立卡片。
+- 修复 `install-cockpit.sh` 双写同步全部 11/12 个脚本至 `/home/tesla/` 与 `/run/cockpit/scripts/`，`root-cockpit.mjs` 为 `toolbox_ops.sh` 与 `patch_sr_enhance.sh` 增加多路径 fallback。
+
 ## 3.4.0
 
 - 新增「工程工具箱」页面与 `deploy/scripts/toolbox_ops.sh`（`/api/toolbox` + `/api/toolbox/screenshot/`），整合 5 项高频运维能力。

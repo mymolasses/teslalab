@@ -123,3 +123,38 @@ int _ZNK26VersionInfoAndReleaseNotes34shouldRequestCurrentServiceFirmareEv(const
         RTLD_NEXT, "_ZNK26VersionInfoAndReleaseNotes34shouldRequestCurrentServiceFirmareEv");
     return orig ? orig(self) : 0;
 }
+
+/* ==================== 独立开关扩展：挡内全屏 / FSD 驻车与全能力 / 全量摄像头 (20 个符号) ==================== */
+
+#define DEFINE_OPT_HOOK(SYM, ENABLE_FLAG)                                                 \
+    __attribute__((visibility("default")))                                                \
+    int SYM(void) {                                                                       \
+        if (sys_file_exists(ENABLE_FLAG)) return 1;                                       \
+        return call_next_bool(#SYM);                                                      \
+    }
+
+/* 1) 挡内应用/剧场全屏 (1 个符号) */
+DEFINE_OPT_HOOK(_ZN12VehicleUtils27fullscreenAppsInGearAllowedEv, "/run/cockpit/hook_enable_fullscreen_in_gear")
+
+/* 2) FSD 驻车启动与完整能力放开 (9 个符号) */
+DEFINE_OPT_HOOK(_ZN12VehicleUtils15allowFSDControlEv,                  "/run/cockpit/hook_enable_fsd_full")
+DEFINE_OPT_HOOK(_ZN12VehicleUtils18allowAutoEnableFsdEv,               "/run/cockpit/hook_enable_fsd_full")
+DEFINE_OPT_HOOK(_ZN12VehicleUtils19hasStartFsdFromParkEv,              "/run/cockpit/hook_enable_fsd_full")
+DEFINE_OPT_HOOK(_ZN12VehicleUtils27startFsdFromFsdPanelEnabledEv,      "/run/cockpit/hook_enable_fsd_full")
+DEFINE_OPT_HOOK(_ZN12VehicleUtils32enableStartFsdFromParkPreferenceEv, "/run/cockpit/hook_enable_fsd_full")
+DEFINE_OPT_HOOK(_ZN12VehicleUtils25hasFsdDestinationBehaviorEv,        "/run/cockpit/hook_enable_fsd_full")
+DEFINE_OPT_HOOK(_ZN8DasUtils23startFsdFromParkEnabledEv,               "/run/cockpit/hook_enable_fsd_full")
+DEFINE_OPT_HOOK(_ZN8DasUtils18hasFullSelfDrivingEv,                    "/run/cockpit/hook_enable_fsd_full")
+DEFINE_OPT_HOOK(_ZN8DasUtils22fullSelfDrivingEnabledEv,                "/run/cockpit/hook_enable_fsd_full")
+
+/* 3) 全量摄像头能力放开 (10 个符号，GUI 侧) */
+DEFINE_OPT_HOOK(_ZN12VehicleUtils21hasWebcamCapabilitiesEv,      "/run/cockpit/hook_enable_camera_full")
+DEFINE_OPT_HOOK(_ZN12VehicleUtils16hasWebcamFeatureEv,           "/run/cockpit/hook_enable_camera_full")
+DEFINE_OPT_HOOK(_ZN12VehicleUtils26mobileDashcamViewerEnabledEv, "/run/cockpit/hook_enable_camera_full")
+DEFINE_OPT_HOOK(_ZN12VehicleUtils24hasSentryPreviewsEnabledEv,   "/run/cockpit/hook_enable_camera_full")
+DEFINE_OPT_HOOK(_ZN12VehicleUtils24hasSentryPreviewsFeatureEv,   "/run/cockpit/hook_enable_camera_full")
+DEFINE_OPT_HOOK(_ZN12VehicleUtils20webcamSupportsSelfieEv,       "/run/cockpit/hook_enable_camera_full")
+DEFINE_OPT_HOOK(_ZN12VehicleUtils26isSelfieRecordingSupportedEv, "/run/cockpit/hook_enable_camera_full")
+DEFINE_OPT_HOOK(_ZN12VehicleUtils23remotePhotoboothEnabledEv,    "/run/cockpit/hook_enable_camera_full")
+DEFINE_OPT_HOOK(_ZN12VehicleUtils20isCabinCameraEnabledEv,       "/run/cockpit/hook_enable_camera_full")
+DEFINE_OPT_HOOK(_ZN14WebCamSettings11isAvailableEv,              "/run/cockpit/hook_enable_camera_full")
