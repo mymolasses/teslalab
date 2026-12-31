@@ -39,17 +39,7 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 | [![分栏版日间 FSD 与 APE 摘要](./docs/screenshots/split-day.png)](./docs/screenshots/split-day.png) | [![分栏版夜间 FSD 与 APE 摘要](./docs/screenshots/split-night.png)](./docs/screenshots/split-night.png) |
 | **分栏版 · FSD 与 APE 摘要** | **分栏版 · FSD 与 APE 摘要** |
 
-#### FSD 与 APE 详情
-
-打开「FSD 与 APE」后，先对照左右两张卡片的 **生效状态（Effective）**，再看下方置顶的车端配置。以下分别展示两种授权等级，日夜模式只影响外观。
-
-**融合版 · 日间**　主节点 APE 和备节点 APEB 均显示绿色 `self-driving`。
-
-![融合版日间 FSD 与 APE 详情，主备节点均显示 self-driving](./docs/screenshots/ape-hybrid-day.png)
-
-**分栏版 · 夜间**　两个节点均显示黄色 `enhanced`。若此前显示 `self-driving`，请参考 [FSD 降级处理说明](#fsd-配置下发与降级排查)。
-
-![分栏版夜间 FSD 与 APE 详情，主备节点均显示 enhanced](./docs/screenshots/ape-split-night.png)
+[查看 FSD 与 APE 详情截图](#fsd-与-ape-详情)
 
 ### AI 提示词
 
@@ -136,6 +126,18 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 | 均为 `self-driving` | 车端当前报告 FSD 等级 | 权益有效但车机仍缺少 FSD 入口时，检查本地配置 |
 | 均为 `enhanced` | 车端当前报告增强版辅助驾驶（EAP）等级 | 若先前是 `self-driving`，可能发生了降级。先核对权益和云端配置 |
 | 主备不一致、离线或缺少生效等级 | 无法确认当前等级 | 暂停下发，检查网络、配置来源及到期时间后重读 |
+
+#### FSD 与 APE 详情
+
+以下截图来自 TeslaLab v3.5.0，使用模拟数据。请对照左右两张卡片的 **生效状态（Effective）**。日夜模式只影响外观。
+
+**融合版 · 日间**　主节点 APE 和备节点 APEB 均显示绿色 `self-driving`。
+
+![融合版日间 FSD 与 APE 详情，主备节点均显示 self-driving](./docs/screenshots/ape-hybrid-day.png)
+
+**分栏版 · 夜间**　两个节点均显示黄色 `enhanced`。
+
+![分栏版夜间 FSD 与 APE 详情，主备节点均显示 enhanced](./docs/screenshots/ape-split-night.png)
 
 ### 第二步　按当前状态处理
 
