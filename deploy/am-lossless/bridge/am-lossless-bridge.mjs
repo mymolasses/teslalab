@@ -14,7 +14,7 @@ import { spawn } from "node:child_process";
 
 try { dns.setDefaultResultOrder("ipv4first"); } catch {}
 
-const VERSION = "3.4.2";
+const VERSION = "3.4.3";
 const LISTEN_HOST = process.env.AM_HOST || "127.0.0.1";
 const LISTEN_PORT = parseInt(process.env.AM_PORT || "18765", 10);
 const DATA_DIR = process.env.AM_DATA_DIR || "/home/tesla/am-lossless/data";

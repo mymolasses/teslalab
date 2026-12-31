@@ -681,7 +681,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
         <div class="brand-icon">TL</div>
         <div class="brand-meta">
           <div class="brand-title">TeslaLab</div>
-          <span class="brand-ver" id="appVerTag">v3.4.2</span>
+          <span class="brand-ver" id="appVerTag">v3.4.3</span>
         </div>
       </div>
       <button class="side-toggle-btn" onclick="toggleSidebar()" title="收起侧栏">
@@ -831,7 +831,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
                 <div class="card-title">Apple Music 无损<span class="ver-tag" id="ver-am_native">v1.6.0</span></div>
                 <span class="badge off" id="ov-am-badge"><span class="dot"></span>检测中</span>
               </div>
-              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.4.2 双语逐字歌词</div>
+              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.4.3 双语逐字歌词</div>
             </div>
             <div class="btn-row">
               <button class="btn primary sm" id="amPatchApplyBtn" onclick="applyAmNative(true)">应用补丁</button>
@@ -1057,6 +1057,8 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
                       <option value="Fenrir">Fenrir (男声·低沉)</option>
                       <option value="Orus">Orus (男声·干练)</option>
                     </select>
+                    <label style="display:flex;gap:10px;align-items:center;padding:10px 0"><input type="checkbox" id="gmHeyGrok" style="width:22px;height:22px">Hey Grok 离线唤醒（实验）</label>
+                    <div class="card-desc">保留“嘿特斯拉”。开启后在 Gemini 模式下使用本地麦克风识别英文唤醒词，对话仍需联网。<span id="gmWakeState"></span></div>
                     <textarea class="inp" id="gmSystemPrompt" rows="3" placeholder="系统提示词 / 口音指令（如：请全程使用标准中国大陆普通话发音）" style="width:100%;font-size:13px;line-height:1.5;padding:9px 12px;resize:vertical;"></textarea>
                     <div class="btn-row">
                       <select class="inp mono" id="gmTextModel" title="网页文本测试模型" style="flex:1;min-width:140px;height:38px;font-size:12.5px;">
@@ -2183,6 +2185,10 @@ async function loadVoiceConfig() {
     setSelectValue(document.getElementById('gmTextModel'), r.textModel);
     setSelectValue(document.getElementById('gmTtsModel'), r.ttsModel);
     setSelectValue(document.getElementById('gmVoiceName'), r.voiceName);
+    const hey = document.getElementById('gmHeyGrok');
+    if (hey) hey.checked = r.heyGrok === true;
+    const wake = document.getElementById('gmWakeState');
+    if (wake) wake.textContent = ' ' + ({off:'未开启',starting:'启动中',listening:'正在监听','waiting-native':'等待原厂中文唤醒服务',unavailable:'监听不可用，将重试','activation-error':'识别成功，原生助手未响应'}[r.proxyStatus?.wake_state] || '');
     const sp = document.getElementById('gmSystemPrompt');
     if (sp && typeof r.systemPrompt === 'string') sp.value = r.systemPrompt;
   } catch (e) {}
@@ -2243,6 +2249,7 @@ async function saveVoiceConfig() {
     liveModel: (document.getElementById('gmLiveModel')?.value || 'gemini-2.5-flash-native-audio-latest').trim(),
     textModel: (document.getElementById('gmTextModel')?.value || '').trim(),
     ttsModel: (document.getElementById('gmTtsModel')?.value || '').trim(),
+    heyGrok: !!document.getElementById('gmHeyGrok')?.checked,
     voiceName: (document.getElementById('gmVoiceName')?.value || 'Kore'),
     systemPrompt: (document.getElementById('gmSystemPrompt')?.value || '').trim(),
   };
@@ -2358,7 +2365,7 @@ function setAmWidthPreset(v) {
   if (wv) wv.textContent = v + ' px';
 }
 async function applyAmNative(restart) {
-  if (restart && !confirm('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.4.2 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
+  if (restart && !confirm('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.4.3 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
   toast('正在应用 Apple Music 原生补丁...');
   const r = await api('/api/am_native/apply', { restart, cardWidth:Number(document.getElementById('amWidth').value) });
   logAction('Apple Music 原生补丁: ' + (r.ok ? '成功' : ('失败 ' + r.error)) + '\n' + (r.output || ''));

@@ -21,6 +21,7 @@ import (
 type GeminiCallbacks struct {
 	OnUserTranscript func(text string)
 	OnModelText      func(text string)
+	OnModelSnapshot  func(text string)
 	OnModelAudio     func(pcm24k []byte)
 	OnToolCall       func(calls []ToolCall)
 	OnInterrupted    func()
@@ -487,7 +488,8 @@ func (g *GeminiLiveClient) handleEvent(data []byte) {
 				Text string `json:"text"`
 			} `json:"inputTranscription"`
 			OutputTranscription *struct {
-				Text string `json:"text"`
+				Accumulated *string `json:"accumulated_response"`
+				Text        string  `json:"text"`
 			} `json:"outputTranscription"`
 			TurnComplete bool `json:"turnComplete"`
 			Interrupted  bool `json:"interrupted"`
@@ -510,14 +512,29 @@ func (g *GeminiLiveClient) handleEvent(data []byte) {
 	if sc == nil {
 		return
 	}
-	if sc.Interrupted && cb.OnInterrupted != nil {
-		cb.OnInterrupted()
+	if sc.Interrupted {
+		if cb.OnInterrupted != nil {
+			cb.OnInterrupted()
+		}
+		// The interrupted payload belongs to the outgoing answer, even when
+		// turnComplete and the tail of a PCM chunk arrive in this same message.
+		g.interruptBoundary(sc.TurnComplete)
+		return
+	}
+	// Some servers deliver turnComplete in its own event after interruption.
+	// Do not attribute that tail to the following utterance.
+	if g.consumeInterruptedTail(sc.TurnComplete) {
+		return
 	}
 	if sc.InputTranscription != nil && sc.InputTranscription.Text != "" && cb.OnUserTranscript != nil {
 		cb.OnUserTranscript(sc.InputTranscription.Text)
 	}
-	if sc.OutputTranscription != nil && sc.OutputTranscription.Text != "" && cb.OnModelText != nil {
-		cb.OnModelText(sc.OutputTranscription.Text)
+	if tr := sc.OutputTranscription; tr != nil {
+		if tr.Accumulated != nil && cb.OnModelSnapshot != nil {
+			cb.OnModelSnapshot(*tr.Accumulated)
+		} else if tr.Text != "" && cb.OnModelText != nil {
+			cb.OnModelText(tr.Text)
+		}
 	}
 	if sc.ModelTurn != nil {
 		for _, p := range sc.ModelTurn.Parts {

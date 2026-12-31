@@ -18,6 +18,7 @@ import (
 )
 
 type Config struct {
+	HeyGrok      bool   `json:"hey_grok"`
 	ListenAddr   string `json:"listen_addr"`
 	AdminAddr    string `json:"admin_addr"`
 	CertDir      string `json:"cert_dir"`

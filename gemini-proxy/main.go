@@ -60,7 +60,13 @@ func applyLiveConfig(next Config) {
 		liveCfgMu.Unlock()
 		return
 	}
+	old := liveCfg
 	liveCfg = next
+	old.HeyGrok = next.HeyGrok
+	if old == next {
+		liveCfgMu.Unlock()
+		return
+	}
 	liveCfgMu.Unlock()
 
 	bridgesMu.Lock()
@@ -105,8 +111,9 @@ type prewarmedEncoder struct {
 }
 
 type sessionBridge struct {
-	cfg  Config
-	conn quic.Connection
+	captions captions
+	cfg      Config
+	conn     quic.Connection
 	*control
 	ctx        context.Context
 	cancel     context.CancelFunc
@@ -341,9 +348,11 @@ func (s *sessionBridge) writeReplyPCM24k(pcm []byte) {
 		} else if st != nil {
 			st.SetWriteDeadline(time.Now().Add(3 * time.Second))
 		}
-		if _, err := in.Write(pcm); err != nil {
+		if n, err := in.Write(pcm); err != nil {
 			log.Printf("[REPLY] write pcm err: %v", err)
 			s.closeReplyStream()
+		} else if n > 0 && s.replyOwner != nil {
+			s.audioSubmitted(s.replyOwner, n)
 		}
 	}
 }
@@ -399,7 +408,9 @@ func (s *sessionBridge) callbacks(g *GeminiLiveClient) GeminiCallbacks {
 			}
 			log.Printf("[GEMINI USER] %s", text)
 			state.mu.Lock()
-			state.lastUserText = text
+			if s.ctx.Err() == nil && state.lastSessionID == s.session && state.lastInteraction == s.idx {
+				state.lastUserText = mergeCaption(state.lastUserText, text, false)
+			}
 			state.mu.Unlock()
 			_ = s.sendCtrl(map[string]any{
 				"command":         "user_transcript",
@@ -410,24 +421,13 @@ func (s *sessionBridge) callbacks(g *GeminiLiveClient) GeminiCallbacks {
 			})
 		},
 		OnModelText: func(text string) {
+			s.enqueue(g, func() { s.addCaption(g, text, false) })
+		},
+		OnModelSnapshot: func(text string) { s.enqueue(g, func() { s.addCaption(g, text, true) }) },
+		OnModelAudio: func(pcm24k []byte) {
 			if !s.valid(g) {
 				return
 			}
-			log.Printf("[GEMINI TEXT] %s", text)
-			state.mu.Lock()
-			if len(state.lastModelText)+len(text) <= 16384 {
-				state.lastModelText += text
-			}
-			state.mu.Unlock()
-			_ = s.sendCtrl(map[string]any{
-				"command":         "response_text",
-				"session_id":      s.session,
-				"interaction_idx": s.idx,
-				"response_text":   text,
-				"text":            text,
-			})
-		},
-		OnModelAudio: func(pcm24k []byte) {
 			state.replyAudioBytes.Add(uint64(len(pcm24k)))
 			if len(pcm24k) > 128<<10 {
 				s.cancel()
@@ -486,14 +486,28 @@ func (s *sessionBridge) callbacks(g *GeminiLiveClient) GeminiCallbacks {
 		},
 		OnInterrupted: func() {
 			log.Printf("[GEMINI] interrupted session=%s idx=%d", s.session, s.idx)
+			if !s.valid(g) {
+				return
+			}
 			s.epoch.Add(1)
-			s.enqueue(g, s.abortReplyStream)
+			s.enqueue(g, func() {
+				s.finishCaptions(false)
+				s.abortReplyStream()
+				_ = s.sendCtrl(s.captionFrame(""))
+				state.mu.Lock()
+				if s.ctx.Err() == nil && state.lastSessionID == s.session && state.lastInteraction == s.idx {
+					state.lastModelText = ""
+				}
+				state.mu.Unlock()
+			})
 		},
 		OnTurnComplete: func() {
+			epoch := s.epoch.Load()
 			log.Printf("[GEMINI] turnComplete session=%s idx=%d", s.session, s.idx)
 			s.enqueue(g, func() {
 				s.closeReplyStream()
-				if !s.valid(g) {
+				s.drainCaptions(g, epoch)
+				if !s.valid(g) || epoch != s.epoch.Load() {
 					return
 				}
 				_ = s.sendCtrl(map[string]any{
@@ -506,7 +520,7 @@ func (s *sessionBridge) callbacks(g *GeminiLiveClient) GeminiCallbacks {
 		OnError: func(err error) {
 			if s.valid(g) {
 				s.epoch.Add(1)
-				s.enqueue(g, s.abortReplyStream)
+				s.enqueue(g, func() { s.finishCaptions(false); s.abortReplyStream() })
 			}
 			log.Printf("[GEMINI ERR] %v", err)
 		},
@@ -533,7 +547,16 @@ func (r *router) handleControlMessage(payload []byte) {
 	if !has {
 		idx = float64(s.idx)
 	}
+	if idx < 0 || idx > 2147483647 || idx != float64(int(idx)) {
+		return
+	}
 	changed := sid != s.session || int(idx) != s.idx
+	if sid == s.session && has && int(idx) < s.idx && (cmd == "interaction_new" || cmd == "interaction_start") {
+		return
+	}
+	if cmd == "interaction_new" && !changed && s.started && s.ctx.Err() == nil && has {
+		return
+	}
 	if cmd == "register_results" {
 		id := s.navID.Load()
 		callID, _ := msg["tool_call_id"].(string)
@@ -564,7 +587,7 @@ func (r *router) handleControlMessage(payload []byte) {
 	}
 	switch cmd {
 	case "connected", "session_new", "interaction_new", "interaction_start":
-		if changed || s.ctx.Err() != nil || cmd == "session_new" || cmd == "interaction_new" && s.started || city != s.city && !s.started {
+		if changed || s.ctx.Err() != nil || cmd == "session_new" || cmd == "interaction_new" && s.started && !has || city != s.city && !s.started {
 			if cmd == "session_new" && (s.started || s.session != "" || s.ctx.Err() != nil) {
 				r.rotate(sid, int(idx), city)
 			} else {
@@ -574,6 +597,7 @@ func (r *router) handleControlMessage(payload []byte) {
 		}
 		if cmd == "interaction_start" {
 			s.started = true
+			blockWake(2500 * time.Millisecond)
 		}
 	case "vehicle_context_update":
 		if city != s.city && !s.started {
@@ -588,6 +612,10 @@ func (r *router) handleControlMessage(payload []byte) {
 	}
 
 	state.mu.Lock()
+	if state.lastSessionID != s.session || state.lastInteraction != s.idx || cmd == "session_new" {
+		state.lastUserText = ""
+		state.lastModelText = ""
+	}
 	state.lastCommand = cmd
 	state.lastSessionID = s.session
 	state.lastInteraction = s.idx
@@ -612,6 +640,7 @@ func (r *router) handleControlMessage(payload []byte) {
 	case "interaction_new":
 		state.mu.Lock()
 		state.lastModelText = ""
+		state.lastUserText = ""
 		state.mu.Unlock()
 		// Start only after the turn identity is known.
 
@@ -899,10 +928,11 @@ func startAdminServer(cfg Config) {
 			"system_prompt": cur.SystemPrompt,
 			"api_version":   1,
 			"version":       version, "turn_reuses": reused.Load(), "drain_timeouts": drainTimeouts.Load(), "dial_attempts": attempts.Load(), "dial_failures": failures.Load(), "cancels": cancels.Load(), "stale_results": stale.Load(), "overflows": overflows.Load(), "active_conns": atomic.LoadInt64(&state.activeConns),
-			"last_session_id":   state.lastSessionID,
-			"last_interaction":  state.lastInteraction,
-			"last_city":         state.lastCity,
-			"last_assistant":    state.lastAssistantTyp,
+			"last_session_id":  state.lastSessionID,
+			"last_interaction": state.lastInteraction,
+			"last_city":        state.lastCity,
+			"last_assistant":   state.lastAssistantTyp,
+			"hey_grok":         cur.HeyGrok, "wake_state": wakeStatus.Load(),
 			"last_command":      state.lastCommand,
 			"last_user_text":    state.lastUserText,
 			"last_model_text":   state.lastModelText,
@@ -927,6 +957,7 @@ func startAdminServer(cfg Config) {
 		}
 		if r.Body != nil {
 			var patch struct {
+				HeyGrok      *bool  `json:"hey_grok"`
 				GeminiAPIKey string `json:"gemini_api_key"`
 				GeminiModel  string `json:"gemini_model"`
 				GeminiVoice  string `json:"gemini_voice"`
@@ -944,6 +975,9 @@ func startAdminServer(cfg Config) {
 					return
 				}
 				{
+					if patch.HeyGrok != nil {
+						next.HeyGrok = *patch.HeyGrok
+					}
 					if strings.TrimSpace(patch.GeminiAPIKey) != "" {
 						next.GeminiAPIKey = strings.TrimSpace(patch.GeminiAPIKey)
 					}
@@ -1195,6 +1229,10 @@ func startAdminServer(cfg Config) {
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--offline-keyword" {
+		runKeyword()
+		return
+	}
 	cfg := defaultConfig()
 	cfgPath := flag.String("config", "", "optional JSON config file")
 	flag.StringVar(&cfg.ListenAddr, "addr", cfg.ListenAddr, "QUIC listen address")
@@ -1250,6 +1288,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("quic.ListenAddr(%s) failed: %v", cfg.ListenAddr, err)
 	}
+	go superviseWake()
 	fmt.Printf("GEMINI_PROXY_READY addr=%s admin=%s has_key=%v model=%s\n",
 		cfg.ListenAddr, cfg.AdminAddr, strings.TrimSpace(cfg.GeminiAPIKey) != "", cfg.GeminiModel)
 	for {

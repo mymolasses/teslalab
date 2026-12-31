@@ -10,11 +10,12 @@ import (
 // A Live socket can outlive many local interaction contexts. The callback
 // snapshot changes only on the first PCM of a new turn, never mid-event.
 type conversation struct {
-	mu        sync.Mutex
-	owner     *sessionBridge
-	pending   chan struct{}
-	streaming bool
-	callbacks atomic.Pointer[GeminiCallbacks]
+	mu          sync.Mutex
+	owner       *sessionBridge
+	interrupted chan struct{}
+	pending     chan struct{}
+	streaming   bool
+	callbacks   atomic.Pointer[GeminiCallbacks]
 }
 
 var reused, drainTimeouts atomic.Uint64
@@ -26,10 +27,49 @@ func (g *GeminiLiveClient) callbacksSnapshot() GeminiCallbacks {
 	return g.cb
 }
 
+// Keep the old owner until its completion marker or a short grace interval.
+func (g *GeminiLiveClient) interruptBoundary(complete bool) {
+	if complete {
+		g.completeInput()
+		return
+	}
+	c := &g.chat
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.pending == nil || c.interrupted != nil {
+		return
+	}
+	pending := c.pending
+	c.interrupted = pending
+	time.AfterFunc(180*time.Millisecond, func() {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.pending == pending && c.interrupted == pending {
+			close(pending)
+			c.pending = nil
+			c.interrupted = nil
+		}
+	})
+}
+func (g *GeminiLiveClient) consumeInterruptedTail(final bool) bool {
+	c := &g.chat
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.interrupted == nil {
+		return false
+	}
+	if final && c.pending == c.interrupted {
+		close(c.pending)
+		c.pending = nil
+		c.interrupted = nil
+	}
+	return true
+}
 func (g *GeminiLiveClient) completeInput() {
 	c := &g.chat
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.interrupted = nil
 	if c.pending != nil {
 		close(c.pending)
 		c.pending = nil

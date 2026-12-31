@@ -3,6 +3,7 @@ module gemini-proxy
 go 1.24.3
 
 require (
+	github.com/ebitengine/purego v0.9.1
 	github.com/godbus/dbus/v5 v5.2.4
 	github.com/gorilla/websocket v1.5.3
 	github.com/quic-go/quic-go v0.50.1

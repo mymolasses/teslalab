@@ -134,6 +134,7 @@ func (s *sessionBridge) enqueue(g *GeminiLiveClient, fn func()) {
 		s.jobs = make(chan func(), 64)
 		go func() {
 			defer s.abortReplyStream()
+			defer s.finishCaptions(false)
 			for {
 				select {
 				case <-s.ctx.Done():

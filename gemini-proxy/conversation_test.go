@@ -50,6 +50,7 @@ func TestLongConversation(t *testing.T) {
 	defer cancel()
 	r := &router{conn: mockConn{}, control: &control{}}
 	r.rotate("same", 1, "")
+	r.handleControlMessage([]byte(`{"command":"interaction_new","session_id":"same","interaction_idx":1}`))
 	defer func() { r.current.closeGemini() }()
 	c, _, err := websocket.DefaultDialer.Dial("ws"+server.URL[4:], nil)
 	if err != nil {
@@ -92,7 +93,7 @@ func TestLongConversation(t *testing.T) {
 			state.mu.Lock()
 			last := state.lastUserText
 			state.mu.Unlock()
-			if last != "q9" {
+			if last != "" {
 				t.Fatal("late callback", last)
 			}
 		}
