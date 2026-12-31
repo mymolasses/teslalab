@@ -1,7 +1,7 @@
 """Use isolated temporary fixtures only. No actual network or service operations."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import subprocess, os, socket
+import subprocess, os, socket, hashlib, shutil
 def part(name,start,end):
     return Path(name).read_text().split(start,1)[1].split(end,1)[0]
 def shell(script,root):
@@ -36,6 +36,21 @@ for(const n of [0,80,132,180])assert.equal(parseCarplayDpi(String(n)),n);
     owned=rtc[rtc.index('rtc_owned()'):rtc.index('stop_all()')]
     result=shell('RTC_BIN=/run/remote-screen-rtc\npidof(){ echo "11 22"; }\nreadlink(){ case "$1" in */11/*) echo "$RTC_BIN";; *) echo /other;; esac; }\n'+owned+'rtc_pids',root)
     assert result.strip()=='11'
+    # AllPlay 2026.26.300.12 plugin profile: only three Build IDs differ.
+    prof=part('deploy/scripts/start_allplay.sh','# BEGIN allplay-profile\n','# END allplay-profile\n')
+    prof=prof.replace('/etc/customer-version','./ver')
+    plugin=Path('deploy/allplay/apps/AllPlayView/libAllPlayView.so')
+    orig_sha=hashlib.sha256(plugin.read_bytes()).hexdigest()
+    patched_sha='9dafb74f098de8d2c0192803f24b361a1d2f8d7851c64f355d9147f452ed143f'
+    shutil.copy(plugin, root/'plugin.so')
+    setup=f'ALLPLAY_PLUGIN_ORIG_SHA={orig_sha}\nALLPLAY_PLUGIN_30012_SHA={patched_sha}\n'+prof
+    (root/'ver').write_text('2026.26.200.11\n')
+    shell(setup+'if allplay_plugin_patch plugin.so; then exit 9; fi',root)
+    assert hashlib.sha256((root/'plugin.so').read_bytes()).hexdigest()==orig_sha
+    (root/'ver').write_text('2026.26.300.12\n')
+    shell(setup+'allplay_plugin_patch plugin.so',root)
+    assert hashlib.sha256((root/'plugin.so').read_bytes()).hexdigest()==patched_sha
+    shell(setup+'allplay_plugin_patch plugin.so',root)
     (root/'log').unlink()
     ts=Path('deploy/tailscale-kit/bin/start-tailscaled.sh').read_text()
     ts=ts[:ts.index('/bin/sh "$DIR/bin/stage-bins.sh"')].replace('/home/tesla/tailscale-kit','.').replace('/run/tailscale-kit','./tmp-kit').replace(' /run/tailscale ', ' ./tmp ').replace('/proc/','./proc/')

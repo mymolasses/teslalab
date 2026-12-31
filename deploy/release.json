@@ -1,7 +1,7 @@
 {
   "variant": "full",
   "version": "3.5.2",
-  "build": "622b1553d4",
+  "build": "cb8b6927cd",
   "gemini_proxy": "3.5.2",
   "media": "tl-3.5.2",
   "files": {
@@ -63,7 +63,7 @@
     "install-cockpit.sh": "33d88f43920c5c89965205bcdcaae390908024742da0c406cc40937055963a0c",
     "lib/libteslahook.so": "a3fa0e61098174da422dc058be06192ff1981f8551a5d6f1c02d2f96f7477f40",
     "restore-all.sh": "0281452af9ba48d85298a56a1ac04132e2856b2d26ed2d9e8757921635d626f0",
-    "root-cockpit.mjs": "ddab88494e811fa0b62a9bbd02d12f3268f7155a46b30c53179bf9bd0915b232",
+    "root-cockpit.mjs": "45b70821958ce028224570bb58b7a52f62d9803299c92fde1f7c560a1345bfb0",
     "scripts/apply_feature_norestart.sh": "d27492def9566b69b715c1fc837461ff11d11934c282e7344d13ee9ba8d4df11",
     "scripts/cap_run.sh": "c59f582714c7f384e20c344b9b599c5498d6c8df383ff99182e2d38b99e9b146",
     "scripts/install_teslahook.sh": "d3193b595232916b0d0c37022874d25e7acb99deade2725ba25a2f04a8842e09",
@@ -72,7 +72,7 @@
     "scripts/patch_grok_doubao.sh": "6ebc65d915f879c54bce09d2bf01717a802351a039e5b260fc2851978b32981a",
     "scripts/patch_region_unlock.sh": "3fd4e7efed0f8f93b4e5e2e17c1c2d62a054337f37368c466041d9eb9263895f",
     "scripts/patch_sr_enhance.sh": "e02063454edf793aa716e101fdb6e60d566ab4c38e6794627980dc2bd31d6c06",
-    "scripts/start_allplay.sh": "8724aa9128902d2d58bcd68c86aa5b01fb7856f53e5819aea01a1b72e6655655",
+    "scripts/start_allplay.sh": "30c4ae3edd4c79f4a65a91b160685de6805ebf8fed3a184fa42cb47019d65b2e",
     "scripts/start_remote_screen.sh": "82c81e17b247d66b82a36dd786886f5568af836d9143fcd97dd0d8a792a9430f",
     "scripts/toolbox_ops.sh": "57afb89463f5c8e74cdad64ff45586b250e1081da726766740557a7e8d06da56",
     "scripts/xpin_register.sh": "e6fd5b61b0e27e5ba2354bf360fc5281ea793c74173d72d900e2357527aa7fbb",

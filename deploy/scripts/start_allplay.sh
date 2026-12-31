@@ -64,6 +64,25 @@ wifi_start_wait
 mkdir -p /tmp/allplay-tesla/bin /tmp/allplay-tesla/inject /tmp/allplay-tesla/apps/AllPlayView
 # Atomic per-file sync (avoids ETXTBSY on running binaries and preserves phone-state)
 NEED_XPIN=0
+# Upstream AllPlay profile 2026.26.300.12 differs from the default 2026.26.200.11
+# profile only in three 20-byte QtCar Build IDs. Patch the staged runtime copy
+# for CN 2026.26.300.12 so the shipped plugin artifact remains unchanged.
+ALLPLAY_PLUGIN_ORIG_SHA=8feebf58a856dcfcf9c19cd68150422a7cd3b4cfe5617a19abf19af986e9c42d
+ALLPLAY_PLUGIN_30012_SHA=9dafb74f098de8d2c0192803f24b361a1d2f8d7851c64f355d9147f452ed143f
+# BEGIN allplay-profile
+allplay_plugin_patch() {
+    _ap_file="$1"
+    _ap_ver=$(tr -d '\r\n' 2>/dev/null < /etc/customer-version || true)
+    [ "$_ap_ver" = "2026.26.300.12" ] || return 1
+    _ap_sha=$(sha256sum "$_ap_file" 2>/dev/null | awk '{print $1}')
+    [ "$_ap_sha" = "$ALLPLAY_PLUGIN_30012_SHA" ] && return 0
+    [ "$_ap_sha" = "$ALLPLAY_PLUGIN_ORIG_SHA" ] || return 1
+    printf '%s' '1891d29cc9aa122792d193171e69eab2ee0be90b' | dd of="$_ap_file" bs=1 seek=168864 conv=notrunc 2>/dev/null || return 1
+    printf '%s' '59308955e11b64e2b641d7768ef6b83e52dbbd03' | dd of="$_ap_file" bs=1 seek=168928 conv=notrunc 2>/dev/null || return 1
+    printf '%s' '0147f4ffc29fd026a514be5731fd1538eccc12e4' | dd of="$_ap_file" bs=1 seek=168992 conv=notrunc 2>/dev/null || return 1
+    [ "$(sha256sum "$_ap_file" 2>/dev/null | awk '{print $1}')" = "$ALLPLAY_PLUGIN_30012_SHA" ]
+}
+# END allplay-profile
 sync_dir() {
     src_d="$1"
     dst_d="$2"
@@ -71,6 +90,24 @@ sync_dir() {
     for f in "$src_d"/*; do
         [ -f "$f" ] || continue
         bn=$(basename "$f")
+        if [ "$mode" = plugin ] && [ "$bn" = "libAllPlayView.so" ] &&
+           [ "$(tr -d '\r\n' 2>/dev/null < /etc/customer-version || true)" = "2026.26.300.12" ]; then
+            _plugin_src_sha=$(sha256sum "$f" 2>/dev/null | awk '{print $1}')
+            if [ "$_plugin_src_sha" = "$ALLPLAY_PLUGIN_ORIG_SHA" ]; then
+                if [ -f "$dst_d/$bn" ] &&
+                   [ "$(sha256sum "$dst_d/$bn" 2>/dev/null | awk '{print $1}')" = "$ALLPLAY_PLUGIN_30012_SHA" ]; then
+                    continue
+                fi
+                cp -f "$f" "$dst_d/${bn}.new"
+                if allplay_plugin_patch "$dst_d/${bn}.new"; then
+                    chmod 0755 "$dst_d/${bn}.new"
+                    NEED_XPIN=1
+                    mv -f "$dst_d/${bn}.new" "$dst_d/${bn}"
+                    continue
+                fi
+                rm -f "$dst_d/${bn}.new"
+            fi
+        fi
         if [ "$mode" = exec ] && [ -x "$dst_d/$bn" ] && cmp -s "$f" "$dst_d/$bn"; then continue; fi
         if [ "$mode" = plugin ] && [ -f "$dst_d/$bn" ] && cmp -s "$f" "$dst_d/$bn"; then
             if [ "$bn" != "libAllPlayView.so" ] || [ -x "$dst_d/$bn" ]; then continue; fi
