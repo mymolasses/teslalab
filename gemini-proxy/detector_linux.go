@@ -40,6 +40,9 @@ func detect() error {
 		return fmt.Errorf("unknown wake model")
 	}
 
+	if _, err = purego.Dlopen("/usr/lib/libasound.so.2", purego.RTLD_NOW|purego.RTLD_GLOBAL); err != nil {
+		return err
+	}
 	h, err := purego.Dlopen("/usr/lib/libSnsrJNI.so", purego.RTLD_NOW|purego.RTLD_LOCAL)
 	if err != nil {
 		return err

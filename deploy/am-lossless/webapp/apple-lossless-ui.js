@@ -7,7 +7,7 @@
   "use strict";
   if (window.__AM_LOSSLESS_UI_LOADED__) return;
   window.__AM_LOSSLESS_UI_LOADED__ = true;
-  window.__TESLALAB_MEDIA_VERSION__ = "tl-3.5.0";
+  window.__TESLALAB_MEDIA_VERSION__ = "tl-3.5.1";
 
   // 修复国行车机 Spotify API 请求携带 country=CN 导致首页 /views/personalized-recommendations 报 400
   (function patchSpotifyCountry() {
@@ -1137,7 +1137,7 @@
     if (!wasmPlayerPromise) {
       wasmPlayerPromise = new Promise(function (resolve, reject) {
         var sc = document.createElement("script");
-        sc.src = "/_am_wasm/am-wasm-player.js?v=tl-3.5.0";
+        sc.src = "/_am_wasm/am-wasm-player.js?v=tl-3.5.1";
         sc.onload = function () {
           if (window.AmWasmPlayer) resolve(window.AmWasmPlayer);
           else reject(new Error("AmWasmPlayer 未加载"));
@@ -1261,15 +1261,17 @@
   function rememberMedia(el) {
     if (!el || audioState.has(el)) return;
     if (audioState.size >= 32) restoreMedia(audioState.keys().next().value);
-    audioState.set(el, { muted: el.muted, volume: el.volume });
+    var savedVol = (typeof el.volume === "number" && el.volume > 0.01) ? el.volume : 1;
+    audioState.set(el, { muted: false, volume: savedVol });
   }
   function restoreMedia(el) {
     var previous = audioState.get(el);
     if (!previous) return;
     audioState.delete(el);
     try {
-      if (typeof previous.volume === "number") el.volume = previous.volume;
-      if (typeof previous.muted === "boolean") el.muted = previous.muted;
+      if (typeof previous.volume === "number" && previous.volume > 0.01) el.volume = previous.volume;
+      else el.volume = 1;
+      el.muted = false;
     } catch (_e) {}
   }
   function setMusicKitMuted(muted) {
@@ -1277,6 +1279,25 @@
       if (mkFadeRaf) { cancelAnimationFrame(mkFadeRaf); mkFadeRaf = 0; }
       if (foreignMuteTimer) { clearInterval(foreignMuteTimer); foreignMuteTimer = null; }
       Array.from(audioState.keys()).forEach(restoreMedia);
+      // 兜底：若切歌重建了新 <audio> 或此前误停在 0/静音态，仅在静音或音量接近 0 时恢复
+      try {
+        var rmk = window.MusicKit && window.MusicKit.getInstance && window.MusicKit.getInstance();
+        if (rmk) {
+          if (typeof rmk.volume === "number" && rmk.volume <= 0.01) rmk.volume = 1;
+          if (rmk.audioElement && (rmk.audioElement.muted || rmk.audioElement.volume <= 0.01)) {
+            rmk.audioElement.muted = false;
+            if (rmk.audioElement.volume <= 0.01) rmk.audioElement.volume = 1;
+          }
+        }
+        var rels = document.querySelectorAll("audio, video");
+        for (var r = 0; r < rels.length; r++) {
+          var rel = rels[r];
+          if (isMusicKitAudioEl(rel, rmk) && (rel.muted || rel.volume <= 0.01)) {
+            rel.muted = false;
+            if (rel.volume <= 0.01) rel.volume = 1;
+          }
+        }
+      } catch (_e) {}
       return;
     }
     var mk = null;
@@ -1324,8 +1345,10 @@
           try {
             curMk = window.MusicKit && window.MusicKit.getInstance && window.MusicKit.getInstance();
           } catch (_e) {}
-          if (state.currentSource === "musickit" || !isMusicKitActiveState(curMk)) {
-            if (state.currentSource === "musickit") {
+          var srcNow = String(state.currentSource || "");
+          var losslessActive = srcNow.indexOf("offline") === 0 || srcNow.indexOf("wrapper") === 0;
+          if (!losslessActive || !isMusicKitActiveState(curMk)) {
+            if (!losslessActive) {
               clearInterval(foreignMuteTimer);
               foreignMuteTimer = null;
             }
@@ -3412,7 +3435,7 @@
     guardedStop.__tlGuard = true;
     try {
       mk.stop = guardedStop;
-      if (mk.stop === guardedStop) console.info("[AM_LOSSLESS] QUEUE_STOP_GUARD tl-3.5.0");
+      if (mk.stop === guardedStop) console.info("[AM_LOSSLESS] QUEUE_STOP_GUARD tl-3.5.1");
     } catch (e) { console.warn("[AM_LOSSLESS] QUEUE_STOP_GUARD unavailable"); }
   }
 

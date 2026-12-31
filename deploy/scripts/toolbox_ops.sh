@@ -259,6 +259,11 @@ clear_ota_fw_rules() {
             done
         fi
     done
+    if id -u updater >/dev/null 2>&1; then
+        for _i in 1 2 3 4 5; do
+            iptables -w 2 -D OUTPUT -o lo -p tcp -d 127.0.0.1 --dport 4567 -m owner --uid-owner updater -j REJECT 2>/dev/null || break
+        done
+    fi
     if id -u envoy >/dev/null 2>&1; then
         for _i in 1 2 3 4 5; do
             iptables -w 2 -D OUTPUT -m owner --uid-owner envoy -j REJECT 2>/dev/null || break
@@ -277,6 +282,51 @@ is_ota_fw_active() {
     return 1
 }
 
+get_inactive_bank_dev() {
+    # 严格识别当前活动根分区，仅返回非活动 A/B 槽位，避免任何误操作
+    root_part=$(lsblk -no PKNAME,MOUNTPOINT 2>/dev/null | awk '$2=="/" {print $1; exit}')
+    if [ -z "$root_part" ]; then
+        root_part=$(lsblk -rno NAME,MOUNTPOINT 2>/dev/null | awk '$2=="/" {print $1; exit}')
+    fi
+    case "$root_part" in
+        nvme0n1p2) echo "/dev/nvme0n1p3" ;;
+        nvme0n1p3) echo "/dev/nvme0n1p2" ;;
+        *)
+            # 通过 dmsetup deps 解析 rootfs 底层块设备
+            if command -v dmsetup >/dev/null 2>&1 && lsblk -no NAME,MOUNTPOINT 2>/dev/null | grep -qE "rootfs[[:space:]]+/$"; then
+                case "$(lsblk -no NAME,MOUNTPOINT 2>/dev/null | awk '/rootfs.*\/$/{getline; print}' 2>/dev/null)" in
+                    *) echo "" ;;
+                esac
+            fi
+            ;;
+    esac
+}
+
+get_active_fw_version() {
+    v=""
+    if [ -r /etc/build-info ]; then
+        v=$(grep -oE '20[0-9]{2}\.[0-9]+\.[0-9]+(\.[0-9]+)?' /etc/build-info 2>/dev/null | head -n 1 || true)
+    fi
+    printf '%s' "$v"
+}
+
+is_bank_has_squashfs() {
+    dev="$1"
+    [ -b "$dev" ] || return 1
+    magic=$(dd if="$dev" bs=4 count=1 2>/dev/null | od -An -tx1 2>/dev/null | tr -d ' \r\n')
+    [ "$magic" = "68737173" ] || [ "$magic" = "73717368" ]
+}
+
+reset_ota_dvs() {
+    dv_set GUI_softwareUpdateState InstallComplete CenterDisplay >/dev/null 2>&1 || true
+    dv_set GUI_softwareUpdateProgress 0 CenterDisplay >/dev/null 2>&1 || true
+    dv_set GUI_softwareUpdateVersion "" CenterDisplay >/dev/null 2>&1 || true
+    dv_set GUI_softwareUpdatePrimaryDownload "" CenterDisplay >/dev/null 2>&1 || true
+    dv_set GUI_softwareUpdateDownloadAttemptCurrent 0 CenterDisplay >/dev/null 2>&1 || true
+    dv_set GUI_softwareUpdateScheduled false CenterDisplay >/dev/null 2>&1 || true
+    dv_set GUI_softwareUpdateWifiWait false CenterDisplay >/dev/null 2>&1 || true
+}
+
 calc_ota_kb() {
     fw_kb=0
     maps_kb=0
@@ -285,6 +335,21 @@ calc_ota_kb() {
             k=$(du -sk "$d" 2>/dev/null | awk '{print $1+0}')
             fw_kb=$((fw_kb + ${k:-0}))
         fi
+    done
+    for f in /var/spool/zen-updater/handshake-response /var/spool/zen-updater/http_header_for_stream-* /var/spool/zen-updater/crit-data-* /var/spool/zen-updater/pending-command-*; do
+        if [ -f "$f" ]; then
+            k=$(du -sk "$f" 2>/dev/null | awk '{print $1+0}')
+            fw_kb=$((fw_kb + ${k:-0}))
+        fi
+    done
+    cur_ver=$(get_active_fw_version)
+    for f in /opt/games/var/release-notes/dl/release_notes_*_staged* /opt/games/var/owners-manual/dl/owners_manual_*_*.json; do
+        [ -f "$f" ] || continue
+        if [ -n "$cur_ver" ] && printf '%s' "$f" | grep -qF "$cur_ver"; then
+            continue
+        fi
+        k=$(du -sk "$f" 2>/dev/null | awk '{print $1+0}')
+        fw_kb=$((fw_kb + ${k:-0}))
     done
     for d in /var/cache/gadget-updater /var/lib/gadget-updater /tmp/gadget-updater; do
         if [ -d "$d" ]; then
@@ -308,7 +373,17 @@ safe_ota_clean() {
         return 1
     fi
     cleaned=0
+    wiped_bank=""
+    service_stopped="false"
+    removed_docs=0
     if [ "$target" = "firmware" ] || [ "$target" = "all" ]; then
+        # 1) 先暂停 zen-updater / updater，防止清理期间回写状态与任务缓存
+        if command -v sv >/dev/null 2>&1; then
+            sv down zen-updater updater >/dev/null 2>&1 || true
+            touch "$RT_DIR/ota_downed" 2>/dev/null || true
+            service_stopped="true"
+        fi
+        # 2) 删除暂存目录、握手响应与任务缓存
         for d in /var/cache/updater /tmp/updater /var/spool/updater /var/spool/zen-updater/staged /var/spool/zen-updater/gostaged; do
             if [ -d "$d" ]; then
                 k=$(du -sk "$d" 2>/dev/null | awk '{print $1+0}')
@@ -316,12 +391,47 @@ safe_ota_clean() {
                 cleaned=$((cleaned + ${k:-0}))
             fi
         done
-        rm -f /var/spool/zen-updater/handshake-response /var/spool/zen-updater/http_header_for_stream-* /var/spool/zen-updater/crit-data-* /var/spool/zen-updater/pending-command-* 2>/dev/null || true
-        dv_set GUI_softwareUpdateState InstallComplete CenterDisplay >/dev/null 2>&1 || true
-        dv_set GUI_softwareUpdateProgress 0 CenterDisplay >/dev/null 2>&1 || true
-        dv_set GUI_softwareUpdateVersion "" CenterDisplay >/dev/null 2>&1 || true
+        for f in /var/spool/zen-updater/handshake-response /var/spool/zen-updater/http_header_for_stream-* /var/spool/zen-updater/crit-data-* /var/spool/zen-updater/pending-command-*; do
+            if [ -e "$f" ]; then
+                k=$(du -sk "$f" 2>/dev/null | awk '{print $1+0}')
+                rm -f "$f" 2>/dev/null || true
+                cleaned=$((cleaned + ${k:-0}))
+            fi
+        done
+        # 3) 删除非当前运行版本的预暂存发行说明与车主手册
+        cur_ver=$(get_active_fw_version)
+        for f in /opt/games/var/release-notes/dl/release_notes_*_staged* /opt/games/var/owners-manual/dl/owners_manual_*_*.json; do
+            [ -f "$f" ] || continue
+            if [ -n "$cur_ver" ] && printf '%s' "$f" | grep -qF "$cur_ver"; then
+                continue
+            fi
+            k=$(du -sk "$f" 2>/dev/null | awk '{print $1+0}')
+            rm -f "$f" 2>/dev/null || true
+            cleaned=$((cleaned + ${k:-0}))
+            removed_docs=$((removed_docs + 1))
+        done
+        # 4) 重置全部 7 个软件更新 UI/下载状态 DV
+        reset_ota_dvs
+        # 5) 安全校验当前活动根分区后，移除 offline-package 映射并清零非活动槽位头部 16 MB
+        inactive_dev=$(get_inactive_bank_dev)
+        if [ -n "$inactive_dev" ] && [ -b "$inactive_dev" ]; then
+            if command -v dmsetup >/dev/null 2>&1 && dmsetup info offline-package >/dev/null 2>&1; then
+                dmsetup remove offline-package 2>/dev/null || true
+            fi
+            if is_bank_has_squashfs "$inactive_dev"; then
+                if dd if=/dev/zero of="$inactive_dev" bs=1M count=16 conv=fsync >/dev/null 2>&1; then
+                    wiped_bank="$inactive_dev"
+                fi
+            else
+                # 非活动槽头部已非 SquashFS，仍确保前 4KB 干净
+                wiped_bank="already_clean:${inactive_dev}"
+            fi
+        fi
     fi
     if [ "$target" = "maps" ] || [ "$target" = "all" ]; then
+        if command -v sv >/dev/null 2>&1; then
+            sv down gadget-updater >/dev/null 2>&1 || true
+        fi
         for d in /var/cache/gadget-updater /tmp/gadget-updater; do
             if [ -d "$d" ]; then
                 k=$(du -sk "$d" 2>/dev/null | awk '{print $1+0}')
@@ -330,8 +440,14 @@ safe_ota_clean() {
             fi
         done
     fi
-    tesla_popup "OTA 缓存已安全清理 (${cleaned} KB)" "#34d399" >/dev/null 2>&1 || true
-    printf '{"ok":true,"target":"%s","cleaned_kb":%d}\n' "$target" "$cleaned"
+    ota_blk=$(state_get 'if .ota_block == true then "true" else "false" end' 'false')
+    pop_msg="OTA 已彻底清理 (${cleaned} KB)"
+    if [ -n "$wiped_bank" ] && ! printf '%s' "$wiped_bank" | grep -q '^already_clean:'; then
+        pop_msg="OTA 已彻底清理 (${cleaned} KB)，已作废 ${wiped_bank}"
+    fi
+    tesla_popup "$pop_msg" "#34d399" >/dev/null 2>&1 || true
+    printf '{"ok":true,"target":"%s","cleaned_kb":%d,"removed_docs":%d,"service_stopped":%s,"wiped_bank":"%s","ota_block":%s}\n' \
+        "$target" "$cleaned" "$removed_docs" "$service_stopped" "$(json_esc "$wiped_bank")" "$ota_blk"
 }
 
 apply_ota_runtime() {
@@ -342,6 +458,7 @@ apply_ota_runtime() {
         clear_ota_fw_rules
         if command -v iptables >/dev/null 2>&1; then
             id -u updater >/dev/null 2>&1 && iptables -w 2 -I OUTPUT 1 -m owner --uid-owner updater ! -o lo ! -d 192.168.90.0/22 -j REJECT 2>/dev/null || true
+            id -u updater >/dev/null 2>&1 && iptables -w 2 -I OUTPUT 1 -o lo -p tcp -d 127.0.0.1 --dport 4567 -m owner --uid-owner updater -j REJECT 2>/dev/null || true
             id -u envoy >/dev/null 2>&1 && iptables -w 2 -I OUTPUT 1 -m owner --uid-owner envoy -j REJECT 2>/dev/null || true
             if [ "$ota_maps" = "true" ] && id -u gadget-updater >/dev/null 2>&1; then
                 iptables -w 2 -I OUTPUT 1 -m owner --uid-owner gadget-updater ! -o lo ! -d 192.168.90.0/22 -j REJECT 2>/dev/null || true

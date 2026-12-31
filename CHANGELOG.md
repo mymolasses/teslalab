@@ -1,5 +1,12 @@
 # 更新日志 (Changelog)
 
+## 3.5.1
+
+- 修复 Hey Grok 唤醒器加载失败：在加载 `/usr/lib/libSnsrJNI.so` 前先以 `RTLD_GLOBAL` 预加载 `/usr/lib/libasound.so.2`，解决 `undefined symbol: snd_pcm_hw_params_any`。
+- 完善工程工具箱「一键删除固件包」完整方案：清理前先停止 `zen-updater`/`updater`，清空暂存目录与任务缓存，删除非当前运行版本的 `release_notes_*_staged*` 和 `owners_manual_*_*.json`，完整重置全部 7 个 `GUI_softwareUpdate*` 状态键，并在严格校验活动根分区后移除 `offline-package` 映射、清零非活动槽位头部 16 MB；`ota_block` 开启时同步阻断 `lo:4567 --uid-owner updater`。
+- 统一 TeslaLab 全站提示为工程工具箱原生 D-Bus 弹窗方案（`com.tesla.CenterDisplayDbus.displayMessage`，自动兼容 2/3 参签名 + 1.5s 同文案节流），网页端 toast 样式对齐原厂 `am-native-toast`（底部居中、浅/深色自适应、语义色指示点）。
+- 修复 Apple Music 无损切歌时偶发持续无声的问题：`rememberMedia()` 忽略 `<= 0.01` 的淡出音量，`setMusicKitMuted(false)` 兜底遍历并解除所有匹配 `<audio>` 节点的静音，且 `foreignMuteTimer` 仅在明确处于无损源时执行压静音。
+
 ## 3.5.0
 
 - 修复控制台仍返回旧内嵌首页的问题。独立页面、HTTP 实际响应、版本和构建编号在发布时交叉校验。

@@ -397,10 +397,24 @@ button.sym-btn.hi { background: rgba(37, 99, 235, 0.14); border-color: var(--blu
   font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .toast {
-  position: fixed; right: 24px; bottom: 24px; padding: 13px 18px;
-  background: #09090b; border: 1.5px solid var(--blue); border-radius: 12px;
-  color: #ffffff; font-size: 14.5px; font-weight: 700; display: none; z-index: 150;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%);
+  max-width: min(560px, calc(100vw - 24px)); padding: 12px 22px;
+  background: var(--toast-background, #ffffff); border: 1px solid rgba(23, 26, 32, 0.08);
+  border-radius: 10px; color: var(--text-primary, #171a20);
+  font: 500 15px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  display: none; align-items: center; gap: 10px; z-index: 150;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
+  overflow-wrap: anywhere; text-align: left;
+}
+html.dark .toast {
+  background: var(--toast-background, #1f242c);
+  color: var(--text-primary, #f3f6fa);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.toast-dot {
+  width: 8px; height: 8px; border-radius: 999px; flex: 0 0 8px;
+  background: #3b82f6;
 }
 .bar-bg { height: 8px; background: var(--side-bg); border-radius: 99px; overflow: hidden; margin-top: 6px; border: 1px solid var(--border); }
 .bar-fill { height: 100%; background: var(--blue); border-radius: 99px; }
@@ -602,7 +616,7 @@ html.dark[data-layout=split] .picture{background:linear-gradient(125deg,#233e35,
 .term-input-row input{min-width:150px}
 .slide-drawer-body{padding:15px}
  .launch{min-height:55px}
-.toast{right:10px}
+.toast{bottom:20px}
 .patch-item{flex-wrap:wrap}
 }
 @media(max-width:620px){
@@ -681,7 +695,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
         <div class="brand-icon">TL</div>
         <div class="brand-meta">
           <div class="brand-title">TeslaLab</div>
-          <span class="brand-ver" id="appVerTag">v3.5.0</span>
+          <span class="brand-ver" id="appVerTag">v3.5.1</span>
         </div>
       </div>
       <button class="side-toggle-btn" onclick="toggleSidebar()" title="收起侧栏">
@@ -831,7 +845,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
                 <div class="card-title">Apple Music 无损<span class="ver-tag" id="ver-am_native">v1.6.0</span></div>
                 <span class="badge off" id="ov-am-badge"><span class="dot"></span>检测中</span>
               </div>
-              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.5.0 双语逐字歌词</div>
+              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.5.1 双语逐字歌词</div>
             </div>
             <div class="btn-row">
               <button class="btn primary sm" id="amPatchApplyBtn" onclick="applyAmNative(true)">应用补丁</button>
@@ -1585,12 +1599,49 @@ document.querySelectorAll('.nav-item').forEach(el => {
   el.addEventListener('click', () => switchPage(el.dataset.page));
 });
 
-function toast(msg) {
+function _toastColor(msg, hint) {
+  if (hint && /^#[0-9a-fA-F]{6}$/.test(hint)) return hint;
+  const s = String(msg || '');
+  if (/失败|错误|异常|拒绝|无法|禁止|未通过|超时|offline|error|fail/i.test(s)) return '#f87171';
+  if (/警告|注意|提示|请先|未检测|尚未|需要|仅限|待确认|warn/i.test(s)) return '#f59e0b';
+  if (/已|完成|成功|生效|保存|清理|恢复|开启|关闭|切换|下载完成|连接/i.test(s)) return '#34d399';
+  return '#60a5fa';
+}
+
+let _lastPopupMsg = '', _lastPopupAt = 0;
+function _pushNativePopup(msg, color) {
+  const text = String(msg || '').trim();
+  if (!text) return;
+  const now = Date.now();
+  if (text === _lastPopupMsg && now - _lastPopupAt < 1500) return;
+  _lastPopupMsg = text;
+  _lastPopupAt = now;
+  try {
+    fetch('/api/toolbox', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'popup', msg: text.slice(0, 160), color })
+    }).catch(() => {});
+  } catch {}
+}
+
+function toast(msg, opts) {
   const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.style.display = 'block';
+  if (!t) return;
+  const opt = (typeof opts === 'string') ? { color: opts } : (opts || {});
+  const color = _toastColor(msg, opt.color);
+  t.innerHTML = '';
+  const dot = document.createElement('span');
+  dot.className = 'toast-dot';
+  dot.style.background = color;
+  const txt = document.createElement('span');
+  txt.textContent = String(msg ?? '');
+  t.appendChild(dot);
+  t.appendChild(txt);
+  t.style.display = 'flex';
   clearTimeout(window._tt);
-  window._tt = setTimeout(() => t.style.display = 'none', 3200);
+  window._tt = setTimeout(() => { t.style.display = 'none'; }, opt.duration || 3400);
+  if (!opt.skipPopup) _pushNativePopup(msg, color);
 }
 
 function logAction(msg) {
@@ -2388,7 +2439,7 @@ function setAmWidthPreset(v) {
   if (wv) wv.textContent = v + ' px';
 }
 async function applyAmNative(restart) {
-  if (restart && !confirm('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.5.0 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
+  if (restart && !confirm('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.5.1 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
   toast('正在应用 Apple Music 原生补丁...');
   const r = await api('/api/am_native/apply', { restart, cardWidth:Number(document.getElementById('amWidth').value) });
   logAction('Apple Music 原生补丁: ' + (r.ok ? '成功' : ('失败 ' + r.error)) + '\n' + (r.output || ''));
@@ -4070,8 +4121,15 @@ function tbCheckOta() {
   });
 }
 function tbCleanOta(target) {
-  if (!confirm(`确认安全清理 ${target} OTA 缓存？（仅限 P 档且非刷写中）`)) return;
-  tbPost({ action: 'ota_clean', target }).then(d => { if (d.ok) { toast(`已清理 ${d.cleaned_kb} KB`); tbLoadStatus(); } });
+  if (!confirm(`确认彻底清理 ${target} OTA 更新？（停用 zen-updater、删除暂存/说明/手册、重置更新状态、作废非活动槽位头；仅限 P 档且非刷写中）`)) return;
+  tbPost({ action: 'ota_clean', target }).then(d => {
+    if (d.ok) {
+      const bankNote = d.wiped_bank && !String(d.wiped_bank).startsWith('already_clean:') ? `，已作废 ${d.wiped_bank}` : '';
+      const blkNote = !d.ota_block ? '（建议开启拦截防重下）' : '';
+      toast(`已彻底清理 ${d.cleaned_kb} KB${bankNote}${blkNote}`, { skipPopup: true });
+      tbLoadStatus();
+    }
+  });
 }
 function tbSetMode(key, val) {
   if (key === 'GUI_factoryMode' && val && !confirm('确定开启工厂模式？')) return;
@@ -4093,7 +4151,7 @@ function tbSendPopup() {
   const msg = document.getElementById('tbPopupMsg').value.trim();
   const color = document.getElementById('tbPopupColor').value;
   if (!msg) { toast('请输入弹窗内容'); return; }
-  tbPost({ action: 'popup', msg, color }).then(d => { if (d.ok) toast(`弹窗已发送 (arity=${d.arity})`); });
+  tbPost({ action: 'popup', msg, color }).then(d => { if (d.ok) toast(`弹窗已发送 (arity=${d.arity})`, { skipPopup: true }); });
 }
 function tbTakeShot() {
   toast('正在截屏...');
