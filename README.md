@@ -1,46 +1,117 @@
-# TeslaLab (`root-cockpit`)
+# TeslaLab
 
-TeslaLab 车载控制台源码与部署包（当前版本 **`3.5.0`**）。
+特斯拉车载控制台，集成无线 CarPlay、Apple Music 与 Spotify、AI 语音、远程控屏和车机诊断。项目目录沿用 `root-cockpit` 名称。
 
-> **使用须知（必读）**
->
-> - **固件兼容性**：本项目当前**仅在本人实车固件 `2026.26.200.11`（AMD MCU3 / `5.4.302-INFOZ`）上验证适配**。**其他任何固件版本（或 Intel MCU2）请勿直接套用二进制补丁或偏移**，必须先备份、比对自身原车二进制特征与偏移后再自行适配。
-> - **操作前提**：所有安装、升级、补丁挂载与服务重启操作均需在**车辆停稳并挂入 P 挡**后执行。
-> - **XPin 内核红线**：Tesla `5.4.302-INFOZ` 内核对 `open("/sys/kernel/security/xpin/exceptions")` 存在栈溢出 Panic Bug（`xpin_sb_collect_exceptions` / `dentry_path`）。本项目自 `3.4.7` 起已彻底移除所有对该伪文件的读取，统一改用 `/run/.xpin_registered`（`路径:inode`）本地内存盘记账，严禁在自行修改脚本时重新读取 `/sys/kernel/security/xpin/exceptions`。
-> - **轻量版与可选组件**：自 `3.4.8` 起主发布包（`root-cockpit-deploy-<ver>.tar.gz`，约 **`11M`**）不再包含 `tailscale` / `tailscaled` 二进制，仅保留 `tailscale-kit/bin/*.sh` 管理脚本；独立固定组件包 `tailscale-kit-amd64-1.106.6.tar.gz`（`39M`）单独挂在 Release `tailscale-1.106.6`，控制台内支持检测未安装时一键下载部署。
-> - **隐私与安全**：本仓库不包含任何个人凭证、API Key、MFi 证书、Tailscale 密钥/状态文件、SSH 密钥或车辆位置信息。
+**[下载 v3.5.0](https://github.com/mymolasses/teslalab/releases/tag/v3.5.0)** · [项目须知](#项目须知) · [无线网络排查](#无线网络排查) · [AI 提示词](#ai-提示词) · [功能清单](#功能清单) · [构建与发布](#构建与发布) · [更新日志](./CHANGELOG.md)
 
----
+## 项目须知
 
-## AI 一键适配提示词（可直接复制发给你的 AI）
+> [!CAUTION]
+> **先核对固件，停稳并挂入 P 挡后再操作。** 项目适配基线为 **AMD MCU3 · 固件 `2026.26.200.11` · 内核 `5.4.302-INFOZ`**。其他固件、Intel MCU2 或 OTA 更新后的车机，请先重新核对兼容性，切勿直接套用原有补丁或偏移。v3.5.0 已完成本地回归，尚未完成该版本的实车路测。
 
-如果你使用的是其他固件版本，或者想先评估是否要启用本项目中的某项功能，把下面整段复制发给你的 AI（配合你车机的只读 SSH 访问或导出的原车二进制/脚本）：
+- **安装前**记录原版本和已启用模块，保存原始配置、旧安装包和回滚步骤。服务重载可能中断界面、音频或远程连接，请预留本地恢复方式。
+- **升级后**点击首页版本号，核对前端、后端和构建编号。先确认原生功能正常，再逐项验证新增功能。
+- **日志与配置**请保留在本地。提交 Issue 或向 AI 提问前，先移除 VIN、位置、账号、API Key、SSH 密钥、Tailscale 状态文件和设备证书。
+- **不要采集 XPin 例外列表。** 项目在上述内核上记录过读取 `/sys/kernel/security/xpin/exceptions` 引发崩溃的风险。手动排查和自动诊断脚本都应跳过该文件。项目使用 `/run/.xpin_registered` 记录本次启动的注册信息。
 
-````text
-请参考 GitHub 仓库 https://github.com/mymolasses/teslalab 的最新代码与脚本，帮我为我的车机做安全适配分析。请严格按以下原则执行：
+### 如何选包
 
-1. 【先只读分析，未经我确认不要写入】
-   - 先读取我车机的固件版本、MCU 架构（AMD/Intel）、内核版本、当前 XPIN 状态、当前已挂载/已修改的 bind-mount 列表与 runit 服务状态。
-   - 备份我即将修改的原车配置与 DataValue 基线到 /home/tesla/ 下（不要修改只读根分区）。
+| 使用场景 | 下载 | 包含内容 |
+| --- | --- | --- |
+| 日常升级或已安装 Tailscale | [轻量版 · 约 11 MB](https://github.com/mymolasses/teslalab/releases/download/v3.5.0/root-cockpit-deploy-3.5.0.tar.gz) | 主程序和管理脚本，支持按需下载组件 |
+| 离线安装并使用 Tailscale | [完整版 · 约 50 MB](https://github.com/mymolasses/teslalab/releases/download/v3.5.0/root-cockpit-full-3.5.0.tar.gz) | 轻量版全部内容及两个 Tailscale 程序 |
+| 已装 3.5.0 轻量版，想离线补装 | [Tailscale 独立包 · 约 39 MB](https://github.com/mymolasses/teslalab/releases/download/v3.5.0/root-cockpit-tailscale-kit-3.5.0.tar.gz) | 仅用于补装，不能单独安装 TeslaLab |
 
-2. 【逐项对照原车差异，而不是盲套偏移】
-   - 本仓库目前仅适配 2026.26.200.11（AMD MCU3）。
-   - 对每一项二进制补丁（deploy/scripts/patch_region_unlock.sh、patch_dashcam_limit.sh、patch_sr_enhance.sh、patch_am_native.sh、patch_grok_doubao.sh）和 LD_PRELOAD 钩子（src/hook/libteslahook.c），请先在我车机的原厂二进制上校验：目标符号、指令字节序列（orig hex）、code cave 空闲 padding（0xcc）和跳转相对偏移是否完全匹配。
-   - 如果我的车机原厂版本不一致，请重新反汇编定位对应符号与新偏移，并用 objdump 逐条核对后再给出 patch 方案。
+主程序二选一。下载后请核对 [SHA256 清单](https://github.com/mymolasses/teslalab/releases/download/v3.5.0/PACKAGES.sha256)。[离线补装步骤](#离线补装-tailscale)
 
-3. 【安全红线】
-   - 全程保持 XPIN=1，严禁读取 /sys/kernel/security/xpin/exceptions（部分 Tesla 内核 open 该伪文件会触发 xpin_sb_collect_exceptions 栈溢出 Kernel Panic），去重请使用本地 /run/.xpin_registered（路径:inode）。
-   - 所有涉及重启 QtCar / QtCarServer 的操作必须先确认车辆处于 P 挡。
-   - 不要覆盖我车机已有的 API Key、Tailscale 登录态、SSH 密钥、cockpit_cfg.json。
+## 无线网络排查
 
-4. 【输出给我审阅】
-   - 请按「可直接复用 / 需要重新适配偏移 / 建议跳过 / 存在风险」四类列出完整对照表。
-   - 经我确认后再按模块逐项写入、应用并做回读校验与回归检查。
-````
+> [!CAUTION]
+> **无线 CarPlay 与车机连接的 Wi-Fi 可能冲突。即使两边都在信道 149，仍可能断连。** 实车日志记录过两边同为 149，之后车机 Wi‑Fi 开关仍被关闭。仅凭这条记录无法确定关断原因。
 
----
+无线 CarPlay 使用车机热点连接 iPhone，同时车机还可能通过自己的路由器上网。打开 TeslaLab 首页的 **无线 CarPlay** 卡片，查看两条连接的实际信道。
 
-## 完整功能清单（分级总览）
+```text
+Wi-Fi 149 (5745 MHz) · 热点 149 · 同信道
+```
+
+左侧 **Wi-Fi** 是车机连接的外部路由器，右侧 **热点** 是车机提供给 CarPlay 的无线网络。
+
+1. **先看热点。** 连接无线 CarPlay，等热点稳定后再读数。看到「热点恢复中」「数据不足」或「异信道 · 等待原厂协调」时，稍后复查。
+2. **持续异信道时再调整。** 如果车机热点稳定在 **149**，且当地和路由器支持该信道，可将**外部路由器的 5 GHz 主信道**从自动改为 **149（5745 MHz）**。修改前记下原值，连接可能短暂中断。热点使用其他信道时，以实测为准。
+3. **重新连接后复查。** 确认两边实际显示「同信道」，分别测试 CarPlay 音频和车机联网。若路由器无法正常启动或连接变差，恢复原设置。
+
+| 现场现象 | 优先检查 |
+| --- | --- |
+| 持续异信道 | 记录两边读数，复查路由器重启后是否自动换信道 |
+| 已同信道，车机 Wi‑Fi 开关却关闭 | 记录时间、挡位、热点和休眠唤醒状态，对照车机网络管理日志 |
+| 车机 Wi‑Fi 仍连接，同一路由器下的设备都无法上网 | 检查路由器上行、DNS 和代理出口，并对照直连结果 |
+| 仅 CarPlay 断开，其他设备上网正常 | 检查手机与车机热点的连接、热点恢复状态和 AllPlay 日志 |
+
+[信道检测源码](./src/components/wifi-channels.js) 会在持续观测到同一组异信道至少 30 秒后标记「持续异信道」。该检测只报告状态，不会替你更改路由器信道。
+
+## AI 提示词
+
+按场景展开并复制。方括号内填入自己的信息，不清楚的项目填「未知」。只提供已脱敏的日志片段。
+
+<details>
+<summary><strong>首次安装、升级或 OTA 后检查兼容性</strong></summary>
+
+```text
+请根据 https://github.com/mymolasses/teslalab 和我提供的资料，评估本次安装或升级的兼容性。
+
+目标版本或提交 [填写]    当前 TeslaLab 版本 [填写或未安装]
+车机固件 [填写]    MCU [填写]    内核 [填写]
+希望使用的功能 [填写]    必须保留的已有配置和功能 [填写]
+
+本轮仅做只读检查。请先核对目标标签和发布包，不要把 main 分支当作已安装版本。
+只分析我明确授权的资料。没有车机访问权限时，列出最少还需要哪些信息。
+不要写入文件、创建车端备份、更改网络、重启服务或读取 /sys/kernel/security/xpin/exceptions。
+不要要求我粘贴密钥、令牌或完整配置。不要将其他固件的偏移直接套用到当前车机。
+
+请按模块列出已有证据、兼容性结论、未知项和建议验证方法。
+给出选包理由、需要备份的内容、可能中断的服务、失败时的恢复步骤和验收清单。
+如果证据不足，请明确标为待验证。先输出分析，等我确认范围和驻车状态后再讨论执行。
+```
+
+</details>
+
+<details>
+<summary><strong>无线 CarPlay 卡顿、Wi-Fi 自动关闭或多设备断网</strong></summary>
+
+```text
+请帮我只读分析 TeslaLab 无线网络故障，先不要改信道、关闭热点或重启服务。
+
+发生时间与时区 [填写]    固件及 TeslaLab 版本 [填写]
+当时挡位、是否刚唤醒 [填写]    CarPlay 是否正在连接或播放 [填写]
+车机 Wi-Fi 开关是否关闭 [填写]    同一路由器下其他设备能否联网 [填写]
+无线 CarPlay 卡片显示的 Wi-Fi、热点信道和状态 [填写]
+故障前后各两分钟的脱敏日志 [填写]
+
+请统一日志时区，按时间列出车机 Wi-Fi 开关、热点恢复、信道变化和上行网络事件。
+分别判断车机主动关闭、无线共存、手机连接、路由器上行、DNS 和代理出口问题。
+不要只凭异信道判定根因，也不要因两边都是 149 就排除共存问题。
+给出证据最充分的解释、尚缺的证据，以及每次只改变一个条件的驻车验证方案。
+```
+
+</details>
+
+<details>
+<summary><strong>开发、代码审查和发布回归</strong></summary>
+
+```text
+请基于 TeslaLab [标签或提交] 审查 [模块或故障]，目标行为是 [填写]。
+先检查工作区未提交的改动，保留原版。区分源组件、生成文件和实际发布包。
+优先列出能复现的问题，附文件位置、触发条件、影响范围和最小修复建议。
+如果我授权修改，请在独立分支处理，保留既有配置、主题和其他模块行为。
+使用仓库统一发布流程，在临时目录构建，核对真实 HTTP 首页、版本、构建编号和三个包的清单。
+列出通过、失败、未执行的测试，并区分模拟结果和实车结果。
+未经明确授权，不推送、不发布、不部署到车机。
+```
+
+</details>
+
+## 功能清单
 
 ### 1. 控制台与运行架构
 - **1.1 车载 Web 控制台**（`src/ui/index.html`、`deploy/root-cockpit.mjs`）
@@ -48,10 +119,10 @@ TeslaLab 车载控制台源码与部署包（当前版本 **`3.5.0`**）。
   - 原生 `custom.cockpit` WebApp 零根分区挂载（bind-mount `web-apps` 与沙箱 `chromium-webapp-*.vars`）。
   - 快捷终端、命令历史、系统与服务监控（全部 runit 服务 + 递归进程树 RSS 内存排序，自动过滤失效软链）。
 - **1.2 常驻守护与单项维护**（`cockpit-supervisor.sh`、`tl-service`）
-  - `runsvdir-cockpit` 常驻守护，免疫哨兵模式强杀，支持 `console` / `music` / `gemini` 独立状态查询、重载与热升级（自动备份与回滚）。
+  - `runsvdir-cockpit` 常驻守护，支持 `console` / `music` / `gemini` 独立状态查询、重载与热升级（自动备份与回滚）。
   - `pkill` 安全字符类匹配，避免误杀外部 SSH 会话。
 - **1.3 XPin 安全白名单记账**（`deploy/scripts/xpin_register.sh`）
-  - 使用本地 `/run/.xpin_registered`（`路径:inode`）去重记账，彻底杜绝读取 `/sys/kernel/security/xpin/exceptions` 触发的 Kernel Panic。
+  - 使用本地 `/run/.xpin_registered`（`路径:inode`）去重记账，避免读取 `/sys/kernel/security/xpin/exceptions` 带来的内核崩溃风险。
   - 同文件自动跳过不抢锁不切 `XPIN=0`；覆盖替换或重启后自动补注册。
 - **1.4 轻量化发布与一键部署**
   - 主包 `root-cockpit-deploy-<ver>.tar.gz`（**`11M`**），不含 `tailscale` / `tailscaled` 二进制。
@@ -64,7 +135,7 @@ TeslaLab 车载控制台源码与部署包（当前版本 **`3.5.0`**）。
 - **2.2 一键触发配置刷新**（`/api/fsd/ape/update`）
   - 唤醒 AP 并向 APE / APEB 发送 `/settings/update` 拉取最新配置，内置两次确认防误触弹窗。
 - **2.3 屏蔽 FSD / APE 同步开关**（`/api/fsd/ape/sync`）
-  - 一键停止/恢复 `service-shell` 与 `odin-engine` 服务（`sv stop/start`），实时展示徽章（`同步运行中` / `部分屏蔽` / `同步已屏蔽`）与两个服务的各自运行状态。
+  - 一键停止/恢复 `service-shell` 与 `odin-engine` 服务（`sv stop/start`），实时展示徽章（`同步运行中` / `部分屏蔽` / `同步已屏蔽`）与两个服务的各自运行状态。状态未知时禁用操作，待刷新确认。
 - **2.4 FSD / Feature 批量配置管理**（`apply_feature_norestart.sh`）
   - 置顶核心 DataValue 实时状态与全部 85 项下发选项浏览、免重启 DB+DV 一键应用、DB 备份还原。
 
@@ -115,7 +186,7 @@ TeslaLab 车载控制台源码与部署包（当前版本 **`3.5.0`**）。
 - **6.2 隐藏工具栏与原生车标入口**
   - 支持隐藏全屏/设置按钮，保留右侧空白隐形设置入口与左侧全屏/收起操作，App 列表提供原生 Tesla 车标进设置页。
 - **6.3 媒体兼容与 Wi-Fi 信道观测**
-  - 修复与原生音乐播放互斥、音质角标残留与 iAP2 封面/元数据传输；控制台实时展示原厂报告的 Wi-Fi 与热点信道（`[wifi-channels]`）。
+  - 修复与原生音乐播放互斥、音质角标残留与 iAP2 封面/元数据传输；控制台实时展示原厂报告的 Wi-Fi 与热点信道（`[wifi-channels]`）。[查看信道 149 的适用条件及断网排查](#无线网络排查)
 
 ### 7. Apple Music 无损音频与原生 UI（`deploy/am-lossless/`、`patch_am_native.sh`）
 - **7.1 无损音频桥接与 WASM 解码**（`am-lossless-bridge.mjs`）
@@ -145,16 +216,9 @@ TeslaLab 车载控制台源码与部署包（当前版本 **`3.5.0`**）。
 
 ---
 
-## 3.5.0 发布包
+## 离线补装 Tailscale
 
-| 文件 | 用途 |
-| --- | --- |
-| `root-cockpit-deploy-3.5.0.tar.gz` | 轻量版，保留旧版一键安装脚本使用的 deploy 命名。包含 Tailscale 管理脚本和校验清单 |
-| `root-cockpit-full-3.5.0.tar.gz` | 完整版，额外包含两个 Tailscale 程序 |
-| `root-cockpit-tailscale-kit-3.5.0.tar.gz` | 用于给已装 3.5.0 轻量版的车机离线补装组件 |
-| `PACKAGES.sha256` | 三个压缩包的 SHA256 |
-
-主程序选轻量版或完整版之一。轻量版可通过控制台在线下载组件。离线补装时，将独立包放到有足够剩余空间的持久存储，并使用 3.5.0 已安装的管理脚本。不要把组件包直接解压覆盖主程序的发布清单。
+离线补装时，将独立包放到有足够剩余空间的持久存储，并使用 3.5.0 已安装的管理脚本。不要把组件包直接解压覆盖主程序的发布清单。
 
 ```sh
 sh /home/tesla/tailscale-kit/bin/install-kit.sh --offline /home/tesla/root-cockpit-tailscale-kit-3.5.0.tar.gz
