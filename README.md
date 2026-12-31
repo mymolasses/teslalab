@@ -2,7 +2,7 @@
 
 特斯拉车载控制台，集成无线 CarPlay、Apple Music 与 Spotify、AI 语音、远程控屏和车机诊断。项目目录沿用 `root-cockpit` 名称。
 
-**[下载 v3.5.0](https://github.com/mymolasses/teslalab/releases/tag/v3.5.0)** · [项目须知](#项目须知) · [无线网络排查](#无线网络排查) · [AI 提示词](#ai-提示词) · [功能清单](#功能清单) · [构建与发布](#构建与发布) · [更新日志](./CHANGELOG.md)
+**[下载 v3.5.0](https://github.com/mymolasses/teslalab/releases/tag/v3.5.0)** · [项目须知](#项目须知) · [FSD 下发与降级](#fsd-配置下发与降级排查) · [无线网络排查](#无线网络排查) · [AI 提示词](#ai-提示词) · [功能清单](#功能清单) · [构建与发布](#构建与发布) · [更新日志](./CHANGELOG.md)
 
 ## 项目须知
 
@@ -23,6 +23,41 @@
 | 已装 3.5.0 轻量版，想离线补装 | [Tailscale 独立包 · 约 39 MB](https://github.com/mymolasses/teslalab/releases/download/v3.5.0/root-cockpit-tailscale-kit-3.5.0.tar.gz) | 仅用于补装，不能单独安装 TeslaLab |
 
 主程序二选一。下载后请核对 [SHA256 清单](https://github.com/mymolasses/teslalab/releases/download/v3.5.0/PACKAGES.sha256)。[离线补装步骤](#离线补装-tailscale)
+
+## FSD 配置下发与降级排查
+
+> [!CAUTION]
+> **必须通过 Tesla 官方渠道购买 FSD，并确认当前车辆的 FSD 权益有效。** TeslaLab 不出售、不赠送 FSD，也不提供未购买 FSD 时开通或使用 FSD 的方法。**本地配置下发和屏蔽同步都不能替代官方授权。**
+
+### 第一步　查看 APE 生效等级
+
+车辆停稳并挂入 P 挡后，打开 **FSD → APE / APEB 智驾授权状态**，点击 **刷新状态**。分别看主、备节点的**生效等级**（`effective`），再对照 Tesla App 中这辆车的购买记录。首页摘要可能在缺少生效等级时显示永久配置（`permanent`），请以节点详情为准。
+
+| 主、备节点的生效等级 | 如何判断 | 下一步 |
+| --- | --- | --- |
+| 均为 `self-driving` | 车端当前报告 FSD 等级 | 权益有效但车机仍缺少 FSD 入口时，检查本地配置 |
+| 均为 `enhanced` | 车端当前报告增强版辅助驾驶（EAP）等级 | 若先前是 `self-driving`，可能发生了降级。先核对权益和云端配置 |
+| 主备不一致、离线或缺少生效等级 | 无法确认当前等级 | 暂停下发，检查网络、配置来源及到期时间后重读 |
+
+### 第二步　按当前状态处理
+
+**已购买，两个节点均为 `self-driving`，但车机没有 FSD 入口**
+
+确认车辆、地区和固件支持相应功能，备份现有配置。若排查确认是本地配置缺失，可在 **FSD / Feature** 页面核对并下发对应的 FSD 配置。完成后回读配置并检查原生车机页面。若仍不可用，请停止重复下发，联系 Tesla 核实。
+
+**已购买，生效等级从 `self-driving` 变成了 `enhanced`**
+
+1. 先在 Tesla App 核实当前车辆的 FSD 权益、有效期和订单状态。仅凭 `enhanced` 无法确认是云端降级。
+2. 确认车机联网、同步服务正常。在授权状态卡片点击 **一键触发获取 (Mothership)**，按页面提示确认，请求 APE 和 APEB 重新拉取云端配置。
+3. 等待请求完成，再点 **刷新状态**，复查两个节点。**触发成功只表示请求已完成**，还需确认生效等级。
+4. 两个节点都恢复为 `self-driving` 且权益有效后，若车机仍缺少入口，再按上一节检查本地配置。若仍为 `enhanced`，请保留脱敏后的主备状态、配置来源和刷新时间，联系 Tesla 核实。
+
+> [!NOTE]
+> **关于“9.9 订阅包”**：有车主在 Tesla App 订阅后再手动拉取 APE 配置。特斯拉中国列出的 [¥9.99/月套餐](https://www.tesla.cn/support/1-year-premium-connectivity) 是高级车载娱乐服务。没有证据表明购买该套餐是恢复 FSD 的必要条件，也不能保证 APE 等级会改变。请勿为了恢复 FSD 盲目购买。
+
+### 关于屏蔽同步
+
+页面提供 **屏蔽 FSD/APE 同步** 和 **恢复 FSD/APE 同步**。仅在已购买且权益有效、主备均为 `self-driving` 时考虑使用屏蔽功能。它会停止 `service-shell` 和 `odin-engine` 两个服务，可能影响其他配置更新。需要重新拉取配置时，先恢复同步并确认两个服务均在运行。**屏蔽同步不保证保留当前等级，也不能延长权益。**
 
 ## 无线网络排查
 
@@ -130,6 +165,9 @@ Wi-Fi 149 (5745 MHz) · 热点 149 · 同信道
   - 安装脚本 `install-cockpit.sh` 自动双写同步 12 个运行脚本到 `/home/tesla/` 与 `/run/cockpit/scripts/`，并自动同步 `/run/gemini-proxy/gemini-proxy` 及补注册 XPin。
 
 ### 2. FSD 与 APE 智驾管理
+
+操作前请阅读 [FSD 配置下发与降级排查](#fsd-配置下发与降级排查)。
+
 - **2.1 APE / APEB 授权状态监控**（`/api/fsd/ape/status`）
   - 实时读取主节点 `ape:8901` 与备节点 `ape-b:8901` 的生效等级、永久/覆盖配置、硬件版本、配置源、触发时间与到期时间。
 - **2.2 一键触发配置刷新**（`/api/fsd/ape/update`）
