@@ -1,5 +1,19 @@
 # 更新日志 (Changelog)
 
+## 3.4.6
+
+- 召唤方向偏移由 `10.0m` 调整为 **`5.0m`**（`CAVE3` 常量 `b2cee7d8768c073f`），覆盖 `RemoteSummon::deviceLocationUpdated` 与 `RemoteSummon::command` 双入口，支持从 `10m` 版原地热升级。
+- `xpin_register.sh` 增加无锁前置快检：已注册白名单的目标直接跳过忽略，未注册的才加锁补注册并恢复 `XPIN=1`。
+- `install-cockpit.sh` 与 `cockpit-supervisor.sh` 启动前自动同步 `/run/gemini-proxy/gemini-proxy` 并按需幂等补注册 XPin，修复新二进制启动报 `Operation not permitted` 导致语音「服务待确认」的问题。
+- 汇总 `3.4.4` 双唤醒/仲裁加固、`3.4.5` `captions.go` `±500ms` 钳位修正与 `main.version=3.4.6` 交叉编译产物。
+
+## 3.4.5
+
+- 基于 3.4.4 合并召唤方案二：`libQtCarVAPI.so.1.0.0 @ 0x00ce68f3` 恢复 `VAPI_deviceInSummonRange = true`（跳过 VCSEC 蓝牙测距），`QtCarServer @ 0x009a29cb` 跳过国行二次火星坐标偏移。
+- `QtCarServer` `RemoteSummon::deviceLocationUpdated` 改为 5 段 `.text` padding 接力补丁（不动 ELF header/文件大小）：按手机相对车机的方向将下发给 AP 的手机坐标按车机坐标偏移 10.0m（`accuracy=3.0m`），`norm <= 1e-12` 或 NaN 时退化为车机坐标；`CAPI_summonGoalLocation` 保持原厂以便正常指定目标点。
+- 修复 `gemini-proxy/captions.go:163` 读取 `CaptionOffset` 时未做 `±500ms` 钳位的小瑕疵。
+- `patch_region_unlock.sh` 补丁总数更新为 `14/14`。
+
 所有重要变更按版本记录于此。
 
 ---

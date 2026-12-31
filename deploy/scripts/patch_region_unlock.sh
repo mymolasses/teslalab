@@ -42,6 +42,43 @@ PATCH_JMP27="eb27"
 PATCH_WRC_WIFI="eb5e"
 PATCH_SUMMON_TRAVEL="c7431800007a449090909090909090909090"
 PATCH_SUMMON_PROX="c7431c00007a449090909090909090909090"
+PATCH_SKIP_WGS_SHIFT="eb93"
+PATCH_IN_SUMMON_RANGE="b00190909090"
+ORIG_IN_SUMMON_RANGE="c0e80283e001"
+
+# RemoteSummon::deviceLocationUpdated + RemoteSummon::command:
+# 按手机相对车机方向，将下发给 AP 的手机坐标按车机坐标偏移 10.0m (accuracy=3.0m)
+# 共享纯寄存器子函数 tl_offset10m(xmm0=car_lat,xmm1=car_lon,xmm2=phone_lat,xmm3=phone_lon) -> (xmm0,xmm1)
+#   CAVE1 0x00972944 (VA 0x00973944, 32/60B) -> dlat, dlon_raw, dlon_m = dlon_raw * cos(30deg) -> CAVE2
+#   CAVE2 0x0091dbc5 (VA 0x0091ebc5, 43/59B) -> norm = sqrt(dlat^2+dlon_m^2); if !(norm>1e-12) ret else CAVE3
+#   CAVE3 0x00b48bce (VA 0x00b49bce, 36/50B) -> scale = (5.0/111320.0)/norm; out = car + d*scale; ret
+#   CAVE4 0x011a06c1 (VA 0x011a16c1, 30/31B) -> deviceLocationUpdated: call tl_offset10m + store + dtor -> 0x98b2e3
+#   CAVE5 0x00edf701 (VA 0x00ee0701, 29/31B) -> deviceLocationUpdated: load car/phone -> CAVE4
+#   CAVE6 0x011a0042 (VA 0x011a1042, 29/30B) -> command: store -0x98/-0x90 (autoparkRequest) + dtor -> 0x992de8
+#   SITE  0x0098a2b4 (VA 0x0098b2b4, 33/47B) -> deviceLocationUpdated: getEstimatedWGSLoc + acc=3.0 -> CAVE5
+#   CMD   0x00991d9d (VA 0x00992d9d, 61/75B) -> command: getEstimatedWGSLoc + call tl_offset10m + store -0x68/-0x60 -> CAVE6
+ORIG_P10M_SITE="31ffe8d542280084c074244c8b7c24084889ee4c89ffe8b19ee6ffc5f9104424584c89ffc5f911442438e85d20e7ff"
+PREV_P10M_SITE="4c8b7c24084c89ffe8ff85010048b800000000000008404889442428e96f86feff9090909090909090909090909090"
+ORIG_P10M_CMD="488d8520ffffff31ff488985e8feffffe8dec7270084c074324c89fe4c8bbdf8feffff488d8520ffffff488985e8feffff4c89ffe8aa23e6ffc5f91045b84c89ffc5f9114598e858a5e6ff"
+PATCH_P10M_CAVE1="c5eb5cd0c5e35cd948b8aa4c58e87ab6eb3fc4e1f96ee0c5e359e4e961b2faff90909090909090909090909090909090909090909090909090909090"
+PATCH_P10M_CAVE2="c5eb59eac5db59e4c5d358e4c5db51e448b811ea2d819997713dc4e1f96ee8c5f92ee57701c3e9deaf220090909090909090909090909090909090"
+PATCH_P10M_CAVE3="48b8b2cee7d8768c073fc4e1f96ee8c5d35eecc5d359d2c5d359dbc5fb58c2c5f358cbc39090909090909090909090909090"
+PREV_P10M_CAVE3_10M="48b8b2cee7d8768c173fc4e1f96ee8c5d35eecc5d359d2c5d359dbc5fb58c2c5f358cbc39090909090909090909090909090"
+PATCH_P10M_CAVE4="e87e227dffc5fb11442438c5fb114c24404c89ffe866bc65ffe9049c7eff90"
+PATCH_P10M_CAVE5="c5fb10442458c5fb104c2460c5fb10542438c5fb105c2440e9a30f2c009090"
+PATCH_P10M_CAVE6="c5fb118568ffffffc5fb118d70ffffff4c89ffe8e6c265ffe9891d7fff90"
+PATCH_P10M_SITE="4c8b7c24084c89ffe8ff85010048b800000000000008404889442428e92c5455009090909090909090909090909090"
+PATCH_P10M_CMD="4c8bbdf8feffff4c89ffe8140b0100c5fb1045b8c5fb104dc0c5fb109568ffffffc5fb109d70ffffffe8790bfeffc5fb114598c5fb114da0e968e280009090909090909090909090909090"
+PREV_P10M_CAVE1="c5fb10442458c5fb104c2460c5fb10542438c5fb105c2440c5eb5cd0c5e35cd948b8aa4c58e87ab6eb3fc4e1f96ee0c5e359e4e949b2faff90909090"
+PREV_P10M_CAVE2="c5eb59eac5db59e4c5d358e4c5db51e448b811ea2d819997713dc4e1f96ee8c5f92ee57705e9d22a8800e9daaf2200909090909090909090909090"
+PREV_P10M_CAVE3="48b8b2cee7d8768c173fc4e1f96ee8c5d35eecc5d359d2c5d359dbc5fb58c2c5f358cbe9cb7a650090909090909090909090"
+PREV_P10M_CAVE4="c5fb11442438c5fb114c2440488b7c2408e869bc65ffe9079c7eff90909090"
+ORIG_P10M_CAVE1="cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+ORIG_P10M_CAVE2="cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+ORIG_P10M_CAVE3="cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+ORIG_P10M_CAVE4="cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+ORIG_P10M_CAVE5="cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+ORIG_P10M_CAVE6="cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
 PATCH_UTILS_NO_RESTART="b801000000"
 ORIG_UTILS_NO_RESTART="e8a474e3ff"
 PATCH_WIFI_SAP_COEXIST="41f6442434000f857a0f0000"
@@ -60,6 +97,14 @@ read_hex_n() {
     # $1=file $2=offset $3=count
     _off=$(printf '%d' "$2")
     dd if="$1" bs=1 skip="$_off" count="$3" 2>/dev/null | od -v -An -tx1 | tr -d ' \n'
+}
+
+write_hex() {
+    # $1=file $2=offset $3=hex_string
+    _wf="$1"; _woff=$(printf '%d' "$2"); _whex="$3"
+    _wesc=$(printf '%s' "$_whex" | sed 's/../\\x&/g')
+    _wlen=$(( ${#_whex} / 2 ))
+    printf "$_wesc" | dd of="$_wf" bs=1 seek="$_woff" count="$_wlen" conv=notrunc 2>/dev/null
 }
 
 patch_ret1() {
@@ -128,6 +173,131 @@ patch_summon_1000m() {
         return 1
     fi
     echo "OK $(basename "$_f") ${_lbl} @ ${_off}: -> 1000.0f (18B)"
+    return 0
+}
+
+patch_skip_wgs_shift() {
+    # 2B: CarAPIUtils::getEstimatedWGSLoc @ file 0x009a29cb (VA 0x009a39cb)
+    # 74 93 (je return) -> eb 93 (jmp return)，跳过国行二次火星坐标偏移(587.4m)
+    _f="$1"; _off="0x009a29cb"
+    _cur=$(read_hex_n "$_f" "$_off" 2)
+    if [ "$_cur" = "$PATCH_SKIP_WGS_SHIFT" ]; then
+        echo "OK (already) $(basename "$_f") SkipWgsDoubleShift @ ${_off}: ${_cur}"
+        return 0
+    fi
+    if [ "$_cur" != "7493" ]; then
+        echo "ABORT $(basename "$_f") SkipWgsDoubleShift @ ${_off}: got=${_cur} expected=7493"
+        return 1
+    fi
+    write_hex "$_f" "$_off" "$PATCH_SKIP_WGS_SHIFT"
+    _after=$(read_hex_n "$_f" "$_off" 2)
+    if [ "$_after" != "$PATCH_SKIP_WGS_SHIFT" ]; then
+        echo "FAIL verify $(basename "$_f") SkipWgsDoubleShift @ ${_off}: after=${_after}"
+        return 1
+    fi
+    echo "OK $(basename "$_f") SkipWgsDoubleShift @ ${_off}: ${_cur} -> ${_after}"
+    return 0
+}
+
+patch_in_summon_range() {
+    # 6B: AuthenticationStatusMessage::processMessage @ file 0x00ce68f3 (VA 0x00ce78f3)
+    # 跳过 CAN byte[5] bit 2 (VCSEC 蓝牙测距)，强制 VAPI_deviceInSummonRange = true
+    _f="$1"; _off="0x00ce68f3"
+    _cur=$(read_hex_n "$_f" "$_off" 6)
+    if [ "$_cur" = "$PATCH_IN_SUMMON_RANGE" ]; then
+        echo "OK (already) $(basename "$_f") DeviceInSummonRange @ ${_off}: always true"
+        return 0
+    fi
+    if [ "$_cur" != "$ORIG_IN_SUMMON_RANGE" ]; then
+        echo "ABORT $(basename "$_f") DeviceInSummonRange @ ${_off}: got=${_cur}"
+        return 1
+    fi
+    write_hex "$_f" "$_off" "$PATCH_IN_SUMMON_RANGE"
+    _after=$(read_hex_n "$_f" "$_off" 6)
+    if [ "$_after" != "$PATCH_IN_SUMMON_RANGE" ]; then
+        echo "FAIL verify $(basename "$_f") DeviceInSummonRange @ ${_off}: after=${_after}"
+        return 1
+    fi
+    echo "OK $(basename "$_f") DeviceInSummonRange @ ${_off}: -> true (6B)"
+    return 0
+}
+
+check_phone_offset_10m() {
+    _f="$1"
+    check_hex "$_f" 0x00972944 60 "$PATCH_P10M_CAVE1" || return 1
+    check_hex "$_f" 0x0091dbc5 59 "$PATCH_P10M_CAVE2" || return 1
+    check_hex "$_f" 0x00b48bce 50 "$PATCH_P10M_CAVE3" || return 1
+    check_hex "$_f" 0x011a06c1 31 "$PATCH_P10M_CAVE4" || return 1
+    check_hex "$_f" 0x00edf701 31 "$PATCH_P10M_CAVE5" || return 1
+    check_hex "$_f" 0x011a0042 30 "$PATCH_P10M_CAVE6" || return 1
+    check_hex "$_f" 0x0098a2b4 47 "$PATCH_P10M_SITE"  || return 1
+    check_hex "$_f" 0x00991d9d 75 "$PATCH_P10M_CMD"   || return 1
+    return 0
+}
+
+patch_phone_offset_10m() {
+    # 按手机相对车机方向，将 deviceLocationUpdated + command() 下发给 AP 的手机坐标按车机坐标偏移 10.0m
+    _f="$1"
+    if check_phone_offset_10m "$_f"; then
+        echo "OK (already) $(basename "$_f") SummonPhoneOffset5m: loc+cmd dir*5m"
+        return 0
+    fi
+    # 仅 CAVE3 改变时（10m -> 5m），也允许直接原子热升级
+    _c3=$(read_hex_n "$_f" 0x00b48bce 50)
+    if [ "$_c3" = "$PREV_P10M_CAVE3_10M" ]; then
+        for _spec in \
+            "0x00972944:60:${PATCH_P10M_CAVE1}" \
+            "0x0091dbc5:59:${PATCH_P10M_CAVE2}" \
+            "0x011a06c1:31:${PATCH_P10M_CAVE4}" \
+            "0x00edf701:31:${PATCH_P10M_CAVE5}" \
+            "0x011a0042:30:${PATCH_P10M_CAVE6}" \
+            "0x0098a2b4:47:${PATCH_P10M_SITE}" \
+            "0x00991d9d:75:${PATCH_P10M_CMD}"; do
+            _o="${_spec%%:*}"; _r1="${_spec#*:}"; _l="${_r1%%:*}"; _e="${_r1#*:}"
+            _cur=$(read_hex_n "$_f" "$_o" "$_l")
+            if [ "$_cur" != "$_e" ]; then
+                echo "ABORT $(basename "$_f") SummonPhoneOffset5m(10m->5m) @ ${_o}: got=${_cur}"
+                return 1
+            fi
+        done
+        write_hex "$_f" 0x00b48bce "$PATCH_P10M_CAVE3"
+        if ! check_phone_offset_10m "$_f"; then
+            echo "FAIL verify $(basename "$_f") SummonPhoneOffset5m"
+            return 1
+        fi
+        echo "OK $(basename "$_f") SummonPhoneOffset5m: 10m -> 5m (CAVE3)"
+        return 0
+    fi
+    for _spec in \
+        "0x00972944:60:${ORIG_P10M_CAVE1}:${PREV_P10M_CAVE1}" \
+        "0x0091dbc5:59:${ORIG_P10M_CAVE2}:${PREV_P10M_CAVE2}" \
+        "0x00b48bce:50:${ORIG_P10M_CAVE3}:${PREV_P10M_CAVE3}" \
+        "0x011a06c1:31:${ORIG_P10M_CAVE4}:${PREV_P10M_CAVE4}" \
+        "0x00edf701:31:${ORIG_P10M_CAVE5}:${ORIG_P10M_CAVE5}" \
+        "0x011a0042:30:${ORIG_P10M_CAVE6}:${ORIG_P10M_CAVE6}" \
+        "0x0098a2b4:47:${ORIG_P10M_SITE}:${PREV_P10M_SITE}" \
+        "0x00991d9d:75:${ORIG_P10M_CMD}:${ORIG_P10M_CMD}"; do
+        _o="${_spec%%:*}"; _r1="${_spec#*:}"; _l="${_r1%%:*}"; _r2="${_r1#*:}"; _e1="${_r2%%:*}"; _e2="${_r2#*:}"
+        _cur=$(read_hex_n "$_f" "$_o" "$_l")
+        if [ "$_cur" != "$_e1" ] && [ "$_cur" != "$_e2" ]; then
+            echo "ABORT $(basename "$_f") SummonPhoneOffset5m @ ${_o}: got=${_cur}"
+            return 1
+        fi
+    done
+    # 先写 CAVE1..6，再写两个入口 SITE + CMD
+    write_hex "$_f" 0x00972944 "$PATCH_P10M_CAVE1"
+    write_hex "$_f" 0x0091dbc5 "$PATCH_P10M_CAVE2"
+    write_hex "$_f" 0x00b48bce "$PATCH_P10M_CAVE3"
+    write_hex "$_f" 0x011a06c1 "$PATCH_P10M_CAVE4"
+    write_hex "$_f" 0x00edf701 "$PATCH_P10M_CAVE5"
+    write_hex "$_f" 0x011a0042 "$PATCH_P10M_CAVE6"
+    write_hex "$_f" 0x0098a2b4 "$PATCH_P10M_SITE"
+    write_hex "$_f" 0x00991d9d "$PATCH_P10M_CMD"
+    if ! check_phone_offset_10m "$_f"; then
+        echo "FAIL verify $(basename "$_f") SummonPhoneOffset10m"
+        return 1
+    fi
+    echo "OK $(basename "$_f") SummonPhoneOffset5m: -> loc+cmd dir*5m (8 segments)"
     return 0
 }
 
@@ -363,9 +533,12 @@ count_patched() {
     check_hex "$GUI_ORIG"  0x02ad179d 12 "$PATCH_WIFI_SAP_COEXIST" && _cnt=$((_cnt+1))
     check_seat_force_list "$GUI_ORIG"  "$SEAT_GUI_JE_LIST"  && _cnt=$((_cnt+1))
     check_seat_force_list "$VAPI_ORIG" "$SEAT_VAPI_JE_LIST" && _cnt=$((_cnt+1))
+    check_hex "$VAPI_ORIG" 0x00ce68f3 6 "$PATCH_IN_SUMMON_RANGE" && _cnt=$((_cnt+1))
 
     check_hex "$CS_ORIG"   0x00c24630 6 "$PATCH_RET1"  && _cnt=$((_cnt+1))
     check_hex "$CS_ORIG"   0x00c183f7 2 "$PATCH_JMP27" && _cnt=$((_cnt+1))
+    check_hex "$CS_ORIG"   0x009a29cb 2 "$PATCH_SKIP_WGS_SHIFT" && _cnt=$((_cnt+1))
+    check_phone_offset_10m "$CS_ORIG" && _cnt=$((_cnt+1))
 
     check_hex "$UTILS_ORIG" 0x47cfa7 5 "$PATCH_UTILS_NO_RESTART" && _cnt=$((_cnt+1))
 
@@ -439,7 +612,7 @@ if [ "$MODE" = "--status" ]; then
     echo "wifi_summon_fw=${_wf}"
     echo "dashcam_sentinel=${_ds}"
     echo "patched=${_pc}"
-    echo "total=11"
+    echo "total=14"
     echo "xpin=${_xp}"
     exit 0
 fi
@@ -489,7 +662,7 @@ if [ "$MODE" = "--apply" ]; then
     CS_STOPPED=0
     if is_mounted "$CS_ORIG"; then
         CS_TGT="$CS_ORIG"
-        if ! check_hex "$CS_TGT" 0x00c24630 6 "$PATCH_RET1" || ! check_hex "$CS_TGT" 0x00c183f7 2 "$PATCH_JMP27"; then
+        if ! check_hex "$CS_TGT" 0x00c24630 6 "$PATCH_RET1" || ! check_hex "$CS_TGT" 0x00c183f7 2 "$PATCH_JMP27" || ! check_hex "$CS_TGT" 0x009a29cb 2 "$PATCH_SKIP_WGS_SHIFT" || ! check_phone_offset_10m "$CS_TGT"; then
             sv stop /service/qtcar-carserver 2>/dev/null || true
             CS_STOPPED=1
         fi
@@ -544,9 +717,12 @@ if [ "$MODE" = "--apply" ]; then
 
     patch_ret1  "$CS_TGT"   "hasWebcamLocale"                0x00c24630 "55534883ec28"
     patch_jmp27 "$CS_TGT"   "hasMobileDashcamViewer(CN->OK)" 0x00c183f7
+    patch_skip_wgs_shift "$CS_TGT"
+    patch_phone_offset_10m "$CS_TGT"
 
     patch_utils_no_restart "$UTILS_TGT"
     patch_seat_force_list "$VAPI_TGT" "ForceSeatUI_VAPI" "$SEAT_VAPI_JE_LIST"
+    patch_in_summon_range "$VAPI_TGT"
 
     patch_webrtc_wifi "$WRC_TGT"
 
@@ -590,7 +766,7 @@ if [ "$MODE" = "--apply" ]; then
     fi
 
     [ -r "$XPIN_ENFORCE" ] && echo "XPIN=$(cat "$XPIN_ENFORCE" 2>/dev/null || echo '-')"
-    echo "PATCHED=$(count_patched)/11 (LD_PRELOAD=33_syms)"
+    echo "PATCHED=$(count_patched)/14 (LD_PRELOAD=33_syms)"
 
     if [ "$DO_RESTART" -eq 1 ]; then
         sv restart webrtc-comms qtcar-carserver qtcar-vehicle qtcar

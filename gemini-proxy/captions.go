@@ -160,7 +160,8 @@ func (s *sessionBridge) drainCaptions(g *GeminiLiveClient, epoch uint64) {
 	c.mu.Lock()
 	var delay time.Duration
 	if n := len(c.cues); n > 0 {
-		delay = min(time.Until(c.cues[n-1].at.Add(time.Duration(getLiveConfig().CaptionOffset)*time.Millisecond)), min(4*time.Second, 500*time.Millisecond+time.Duration(c.pcm)*time.Second/192000))
+		offset := time.Duration(max(-500, min(500, getLiveConfig().CaptionOffset))) * time.Millisecond
+		delay = min(time.Until(c.cues[n-1].at.Add(offset)), min(4*time.Second, 500*time.Millisecond+time.Duration(c.pcm)*time.Second/192000))
 	}
 	c.mu.Unlock()
 	if delay > 0 && s.epoch.Load() == epoch {

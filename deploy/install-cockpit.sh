@@ -131,7 +131,29 @@ for vname in chromium-webapp-adapter.vars chromium-webapp-http.vars; do
     fi
 done
 
-echo "=== [3/4] 启动 runsvdir-cockpit 常驻守护 (免疫哨兵模式强杀) ==="
+echo "=== [3/4] 同步 gemini-proxy + 幂等注册 XPin + 启动 runsvdir-cockpit ==="
+mkdir -p /run/gemini-proxy
+if [ -f "${SCRIPT_DIR}/gemini-proxy/gemini-proxy" ]; then
+    if [ ! -x /run/gemini-proxy/gemini-proxy ] || ! cmp -s "${SCRIPT_DIR}/gemini-proxy/gemini-proxy" /run/gemini-proxy/gemini-proxy; then
+        cp -f "${SCRIPT_DIR}/gemini-proxy/gemini-proxy" /run/gemini-proxy/gemini-proxy.new
+        chmod 0755 /run/gemini-proxy/gemini-proxy.new
+        mv -f /run/gemini-proxy/gemini-proxy.new /run/gemini-proxy/gemini-proxy
+        echo "  -> synced /run/gemini-proxy/gemini-proxy"
+    fi
+fi
+if [ -f "${SCRIPT_DIR}/gemini-proxy/libunbuf.so" ]; then
+    if [ ! -f /run/gemini-proxy/libunbuf.so ] || ! cmp -s "${SCRIPT_DIR}/gemini-proxy/libunbuf.so" /run/gemini-proxy/libunbuf.so; then
+        cp -f "${SCRIPT_DIR}/gemini-proxy/libunbuf.so" /run/gemini-proxy/libunbuf.so.new
+        chmod 0755 /run/gemini-proxy/libunbuf.so.new
+        mv -f /run/gemini-proxy/libunbuf.so.new /run/gemini-proxy/libunbuf.so
+        echo "  -> synced /run/gemini-proxy/libunbuf.so"
+    fi
+fi
+# 幂等注册 XPin：已注册自动忽略，未注册自动补上（始终保持 XPIN=1）
+if [ -x "${RUN_DIR}/scripts/xpin_register.sh" ] && [ -f /run/gemini-proxy/gemini-proxy ]; then
+    /bin/sh "${RUN_DIR}/scripts/xpin_register.sh" /run/gemini-proxy/gemini-proxy || echo "  -> warn: xpin_register gemini-proxy failed"
+fi
+
 chmod 0755 "${SCRIPT_DIR}/cockpit-supervisor.sh"
 setsid /bin/sh "${SCRIPT_DIR}/cockpit-supervisor.sh" </dev/null >/dev/null 2>&1 &
 sleep 1.2
