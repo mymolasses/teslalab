@@ -1,5 +1,10 @@
 # 更新日志 (Changelog)
 
+## 3.4.9
+
+- FSD 与 APE 页面「APE / APEB 智驾授权状态」卡片新增「屏蔽 FSD/APE 同步」开关按钮与实时状态徽章（未屏蔽 / 部分屏蔽 / 同步已屏蔽）。
+- 新增 `GET /api/fsd/ape/sync` 与 `POST /api/fsd/ape/sync`（`action: block | unblock`），通过 `sv stop/start service-shell` 与 `sv stop/start odin-engine` 控制同步并回显两个服务的实时状态。
+
 ## 3.4.8
 
 - **轻量化拆包**：主发布包 `root-cockpit-deploy-3.4.8.tar.gz` 不再包含 `tailscale` / `tailscaled` 二进制（保留 `tailscale-kit/bin/*.sh` 管理脚本），体积由 `50M` 大幅缩减。

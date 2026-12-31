@@ -681,7 +681,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
         <div class="brand-icon">TL</div>
         <div class="brand-meta">
           <div class="brand-title">TeslaLab</div>
-          <span class="brand-ver" id="appVerTag">v3.4.8</span>
+          <span class="brand-ver" id="appVerTag">v3.4.9</span>
         </div>
       </div>
       <button class="side-toggle-btn" onclick="toggleSidebar()" title="收起侧栏">
@@ -831,7 +831,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
                 <div class="card-title">Apple Music 无损<span class="ver-tag" id="ver-am_native">v1.6.0</span></div>
                 <span class="badge off" id="ov-am-badge"><span class="dot"></span>检测中</span>
               </div>
-              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.4.8 双语逐字歌词</div>
+              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.4.9 双语逐字歌词</div>
             </div>
             <div class="btn-row">
               <button class="btn primary sm" id="amPatchApplyBtn" onclick="applyAmNative(true)">应用补丁</button>
@@ -1170,10 +1170,13 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
               <div class="card-desc" id="apeMetaDesc" style="margin:6px 0 0;">实时读取主/备 AP 节点（ape:8901 / ape-b:8901）生效等级、永久/覆盖配置、触发时间与到期时间。</div>
             </div>
             <div class="btn-row">
+              <span class="badge off" id="apeSyncBadge" style="margin-right:4px;"><span class="dot"></span>检测中</span>
+              <button class="btn danger sm" id="apeSyncBlockBtn" onclick="toggleApeSyncBlock()">屏蔽 FSD/APE 同步</button>
               <button class="btn sm" id="apeRefreshBtn" onclick="loadApeStatus(true)">刷新状态</button>
               <button class="btn primary sm" id="apeTriggerBtn" onclick="openApeTriggerConfirm()">一键触发获取 (Mothership)</button>
             </div>
           </div>
+          <div id="apeSyncDetail" style="font-size:12.5px;color:var(--muted);margin:-6px 0 12px;">FSD/APE 同步服务状态检测中（service-shell / odin-engine）...</div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:12px;">
             <div class="ape-node-box">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
@@ -2381,7 +2384,7 @@ function setAmWidthPreset(v) {
   if (wv) wv.textContent = v + ' px';
 }
 async function applyAmNative(restart) {
-  if (restart && !confirm('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.4.8 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
+  if (restart && !confirm('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.4.9 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
   toast('正在应用 Apple Music 原生补丁...');
   const r = await api('/api/am_native/apply', { restart, cardWidth:Number(document.getElementById('amWidth').value) });
   logAction('Apple Music 原生补丁: ' + (r.ok ? '成功' : ('失败 ' + r.error)) + '\n' + (r.output || ''));
@@ -2514,9 +2517,69 @@ function renderApeStatusData(d) {
   }
 }
 
+function renderApeSyncState(d) {
+  if (!d) return;
+  window._apeSyncBlocked = !!d.blocked;
+  const sv = d.services || {};
+  const badge = document.getElementById('apeSyncBadge');
+  const btn = document.getElementById('apeSyncBlockBtn');
+  const detail = document.getElementById('apeSyncDetail');
+  if (badge) {
+    if (d.blocked) {
+      badge.className = 'badge warn';
+      badge.innerHTML = '<span class="dot"></span>同步已屏蔽';
+    } else if (d.partial) {
+      badge.className = 'badge warn';
+      badge.innerHTML = '<span class="dot"></span>部分屏蔽';
+    } else {
+      badge.className = 'badge ok';
+      badge.innerHTML = '<span class="dot"></span>同步运行中';
+    }
+  }
+  if (btn) {
+    if (d.blocked) {
+      btn.textContent = '恢复 FSD/APE 同步';
+      btn.className = 'btn primary sm';
+    } else {
+      btn.textContent = '屏蔽 FSD/APE 同步';
+      btn.className = 'btn danger sm';
+    }
+  }
+  if (detail) {
+    detail.textContent = '同步服务状态：service-shell = ' + (sv['service-shell'] || 'unknown') + ' · odin-engine = ' + (sv['odin-engine'] || 'unknown') + (d.blocked ? '（已停止，FSD/APE 同步已屏蔽）' : '');
+  }
+}
+
+async function loadApeSyncStatus() {
+  try {
+    const r = await api('/api/fsd/ape/sync');
+    renderApeSyncState(r);
+  } catch {}
+}
+
+async function toggleApeSyncBlock() {
+  const toUnblock = !!window._apeSyncBlocked;
+  const tip = toUnblock
+    ? '将执行 sv start service-shell 与 sv start odin-engine，恢复 FSD/APE 同步，确认继续？'
+    : '将执行 sv stop service-shell 与 sv stop odin-engine，屏蔽 FSD/APE 同步，确认继续？';
+  if (!confirm(tip)) return;
+  const btn = document.getElementById('apeSyncBlockBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '执行中...'; }
+  try {
+    const r = await api('/api/fsd/ape/sync', { action: toUnblock ? 'unblock' : 'block' });
+    renderApeSyncState(r);
+    toast(r.blocked ? '已屏蔽 FSD/APE 同步（service-shell & odin-engine 已停止）' : (r.partial ? '部分服务状态异常，请查看详情' : '已恢复 FSD/APE 同步'));
+  } catch (e) {
+    toast('操作失败: ' + e.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function loadApeStatus(manual) {
   const btn = document.getElementById('apeRefreshBtn');
   if (btn) { btn.disabled = true; btn.textContent = '刷新中...'; }
+  loadApeSyncStatus();
   try {
     const r = await api('/api/fsd/ape/status');
     renderApeStatusData(r);

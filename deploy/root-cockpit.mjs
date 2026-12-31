@@ -13,7 +13,7 @@ const FC_PROXY_PORT = parseInt(process.env.COCKPIT_FC_PORT || '14567', 10);
 const HOST = process.env.COCKPIT_HOST || '127.0.0.1';
 const TESLA_HOME = process.env.TESLA_HOME || '/home/tesla';
 const SCRIPTS_DIR = process.env.COCKPIT_SCRIPTS || '/run/cockpit/scripts';
-const TESLALAB_VERSION = '3.4.8';
+const TESLALAB_VERSION = '3.4.9';
 const MODULE_VERSIONS = {
   teslalab: TESLALAB_VERSION,
   gemini_proxy: TESLALAB_VERSION,
@@ -1603,6 +1603,55 @@ async function dispatch(req, res, u, p) {
   if (p === '/api/fsd/ape/status' && req.method === 'GET') {
     const st = await queryApeStatus();
     sendJSON(res, 200, st);
+    return;
+  }
+
+  if (p === '/api/fsd/ape/sync' && req.method === 'GET') {
+    const r = await runSh(`
+for svc in service-shell odin-engine; do
+  line=$(sv status "$svc" 2>/dev/null | head -n1 || true)
+  st="unknown"
+  case "$line" in
+    run:*) st="run" ;;
+    down:*) st="down" ;;
+  esac
+  printf '%s=%s\n' "$svc" "$st"
+done
+`, 5000);
+    const out = r.out || '';
+    const shellSt = (out.match(/service-shell=(\w+)/) || [])[1] || 'unknown';
+    const odinSt = (out.match(/odin-engine=(\w+)/) || [])[1] || 'unknown';
+    const blocked = shellSt === 'down' && odinSt === 'down';
+    const partial = !blocked && (shellSt === 'down' || odinSt === 'down');
+    sendJSON(res, 200, { ok: true, blocked, partial, services: { 'service-shell': shellSt, 'odin-engine': odinSt } });
+    return;
+  }
+
+  if (p === '/api/fsd/ape/sync' && req.method === 'POST') {
+    const b = await readBody(req).catch(() => ({}));
+    const action = b.action === 'unblock' ? 'unblock' : (b.action === 'block' ? 'block' : '');
+    if (!action) return sendJSON(res, 400, { ok: false, error: '无效操作，需指定 block 或 unblock' });
+    const cmd = action === 'block' ? 'stop' : 'start';
+    const r = await runSh(`
+sv ${cmd} service-shell 2>&1 || true
+sv ${cmd} odin-engine 2>&1 || true
+sleep 0.4
+for svc in service-shell odin-engine; do
+  line=$(sv status "$svc" 2>/dev/null | head -n1 || true)
+  st="unknown"
+  case "$line" in
+    run:*) st="run" ;;
+    down:*) st="down" ;;
+  esac
+  printf '%s=%s\n' "$svc" "$st"
+done
+`, 10000);
+    const out = r.out || '';
+    const shellSt = (out.match(/service-shell=(\w+)/) || [])[1] || 'unknown';
+    const odinSt = (out.match(/odin-engine=(\w+)/) || [])[1] || 'unknown';
+    const blocked = shellSt === 'down' && odinSt === 'down';
+    const partial = !blocked && (shellSt === 'down' || odinSt === 'down');
+    sendJSON(res, 200, { ok: true, action, blocked, partial, services: { 'service-shell': shellSt, 'odin-engine': odinSt }, raw: out.trim() });
     return;
   }
 
