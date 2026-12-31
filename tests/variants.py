@@ -17,19 +17,23 @@ with tempfile.TemporaryDirectory() as d:
             f.extractall(root,filter='data')
         m=json.loads((root/'deploy/release.json').read_bytes())
         assert m['version']==v
+        if label=='tailscale-kit':
+            assert len(m['files'])==2 and all(hashlib.sha256((root/'deploy'/f).read_bytes()).hexdigest()==sha for f,sha in m['files'].items())
+            return
         assert m['files']=={str(f.relative_to(root/'deploy')):hashlib.sha256(f.read_bytes()).hexdigest() for f in (root/'deploy').rglob('*') if f.is_file() and f.name!='release.json'}
-    unpack('lite')
+    unpack('deploy')
     stage()
-    assert not target.exists()
-    (target/'state').mkdir(parents=True)
+    assert (target/'bin/install-kit.sh').is_file()
+    assert (target/'bin/start-tailscaled.sh').is_file()
+    assert not (target/'bin/tailscale').exists()
+    (target/'state').mkdir(parents=True,exist_ok=True)
     old=target/'state/tailscaled.state'
     old.write_text('existing-state')
     config=target/'config.env'
     config.write_text('existing-config')
     stage()
     assert old.read_text()=='existing-state' and config.read_text()=='existing-config'
-    assert not (target/'bin').exists()
-    (target/'bin').mkdir()
+    assert not (target/'bin/tailscaled').exists()
     for name in ['tailscale','tailscaled']:
         f=target/'bin'/name
         f.write_bytes(b'previous')

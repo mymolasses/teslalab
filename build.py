@@ -107,6 +107,8 @@ for line in (deploy/'am-lossless/am-native-patches.tsv').read_text().splitlines(
 assert len(set((r['target'],r['name']) for r in rows))==len(rows)
 assert set(r['target'] for r in rows)=={'gui','media_v2'}
 (deploy/'am-lossless/am-native-patches.json').write_text(json.dumps(rows,indent=2)+'\n')
+kit=deploy/'tailscale-kit/bin'
+(kit/'kit.sha256').write_text(''.join(hashlib.sha256((kit/name).read_bytes()).hexdigest()+'  '+name+'\n' for name in ('tailscale','tailscaled')))
 ui=Path('src/ui/index.html').read_bytes()
 (deploy/'index.html').write_bytes(ui)
 main=deploy/'root-cockpit.mjs'
@@ -130,7 +132,7 @@ for file in ['continuity.cjs','channels.cjs','voice-stage.py','voice.cjs','queue
     subprocess.run(['node' if file.endswith('cjs') else 'python3',str(root/'tests'/file)],check=True)
 dest=root/'dist'
 dest.mkdir(exist_ok=True)
-out=dest/f'root-cockpit-deploy-{version}.tar.gz'
+out=dest/f'root-cockpit-full-{version}.tar.gz'
 digest=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
 mf=deploy/'release.json'
 assert '__TESLALAB_MEDIA_VERSION__ = "'+tag+'"' in (deploy/'am-lossless/webapp/apple-lossless-ui.js').read_text()
@@ -140,11 +142,11 @@ for rel in ('am-lossless/bridge/usb-http-handler.sh','am-lossless/bridge/am-loss
     assert not re.search('pending[-_]tab', (deploy/rel).read_text())
 
 files=sorted(f for f in deploy.rglob('*') if f.is_file() and f!=mf)
-manifest=dict(version=version,build=build_id,gemini_proxy=version,media=tag,files={str(f.relative_to(deploy)):digest(f) for f in files})
+manifest=dict(variant='full',version=version,build=build_id,gemini_proxy=version,media=tag,files={str(f.relative_to(deploy)):digest(f) for f in files})
 manifest['modes']={str(f.relative_to(deploy)):f.stat().st_mode & 0o777 for f in files}
 mf.write_text(json.dumps(manifest,indent=2)+'\n')
 tmp=out.with_suffix('.tmp')
-with tmp.open('wb') as raw,gzip.GzipFile(filename='',fileobj=raw,mode='wb',mtime=0) as gz,tarfile.open(fileobj=gz,mode='w',format=tarfile.GNU_FORMAT) as t:
+with tmp.open('wb') as raw,gzip.GzipFile(filename='',fileobj=raw,mode='wb',mtime=0,compresslevel=6) as gz,tarfile.open(fileobj=gz,mode='w',format=tarfile.GNU_FORMAT) as t:
     for f in [deploy,*sorted(deploy.rglob('*'))]:
         assert not f.is_symlink()
         info=t.gettarinfo(str(f))

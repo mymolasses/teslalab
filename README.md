@@ -1,13 +1,13 @@
 # TeslaLab (`root-cockpit`)
 
-TeslaLab 车载控制台源码与部署包（当前版本 **`3.4.9`**，全程保持 `XPIN=1`，零只读根分区修改）。
+TeslaLab 车载控制台源码与部署包（当前版本 **`3.5.0`**）。
 
 > **使用须知（必读）**
 >
 > - **固件兼容性**：本项目当前**仅在本人实车固件 `2026.26.200.11`（AMD MCU3 / `5.4.302-INFOZ`）上验证适配**。**其他任何固件版本（或 Intel MCU2）请勿直接套用二进制补丁或偏移**，必须先备份、比对自身原车二进制特征与偏移后再自行适配。
 > - **操作前提**：所有安装、升级、补丁挂载与服务重启操作均需在**车辆停稳并挂入 P 挡**后执行。
 > - **XPin 内核红线**：Tesla `5.4.302-INFOZ` 内核对 `open("/sys/kernel/security/xpin/exceptions")` 存在栈溢出 Panic Bug（`xpin_sb_collect_exceptions` / `dentry_path`）。本项目自 `3.4.7` 起已彻底移除所有对该伪文件的读取，统一改用 `/run/.xpin_registered`（`路径:inode`）本地内存盘记账，严禁在自行修改脚本时重新读取 `/sys/kernel/security/xpin/exceptions`。
-> - **轻量化双包结构**：自 `3.4.8` 起主发布包（`root-cockpit-deploy-<ver>.tar.gz`，约 **`11M`**）不再包含 `tailscale` / `tailscaled` 二进制，仅保留 `tailscale-kit/bin/*.sh` 管理脚本；独立固定组件包 `tailscale-kit-amd64-1.106.6.tar.gz`（`39M`）单独挂在 Release `tailscale-1.106.6`，控制台内支持检测未安装时一键下载部署。
+> - **轻量版与可选组件**：自 `3.4.8` 起主发布包（`root-cockpit-deploy-<ver>.tar.gz`，约 **`11M`**）不再包含 `tailscale` / `tailscaled` 二进制，仅保留 `tailscale-kit/bin/*.sh` 管理脚本；独立固定组件包 `tailscale-kit-amd64-1.106.6.tar.gz`（`39M`）单独挂在 Release `tailscale-1.106.6`，控制台内支持检测未安装时一键下载部署。
 > - **隐私与安全**：本仓库不包含任何个人凭证、API Key、MFi 证书、Tailscale 密钥/状态文件、SSH 密钥或车辆位置信息。
 
 ---
@@ -51,7 +51,7 @@ TeslaLab 车载控制台源码与部署包（当前版本 **`3.4.9`**，全程�
   - `runsvdir-cockpit` 常驻守护，免疫哨兵模式强杀，支持 `console` / `music` / `gemini` 独立状态查询、重载与热升级（自动备份与回滚）。
   - `pkill` 安全字符类匹配，避免误杀外部 SSH 会话。
 - **1.3 XPin 安全白名单记账**（`deploy/scripts/xpin_register.sh`）
-  - 全程保持 `XPIN=1`，使用本地 `/run/.xpin_registered`（`路径:inode`）去重记账，彻底杜绝读取 `/sys/kernel/security/xpin/exceptions` 触发的 Kernel Panic。
+  - 使用本地 `/run/.xpin_registered`（`路径:inode`）去重记账，彻底杜绝读取 `/sys/kernel/security/xpin/exceptions` 触发的 Kernel Panic。
   - 同文件自动跳过不抢锁不切 `XPIN=0`；覆盖替换或重启后自动补注册。
 - **1.4 轻量化发布与一键部署**
   - 主包 `root-cockpit-deploy-<ver>.tar.gz`（**`11M`**），不含 `tailscale` / `tailscaled` 二进制。
@@ -144,6 +144,32 @@ TeslaLab 车载控制台源码与部署包（当前版本 **`3.4.9`**，全程�
   - 未安装二进制时在 TeslaLab 控制台点击「下载安装 Tailscale」自动拉取 `tailscale-kit-amd64-1.106.6.tar.gz`、校验 SHA-256、记账注册 XPin 并自动启动。
 
 ---
+
+## 3.5.0 发布包
+
+| 文件 | 用途 |
+| --- | --- |
+| `root-cockpit-deploy-3.5.0.tar.gz` | 轻量版，保留旧版一键安装脚本使用的 deploy 命名。包含 Tailscale 管理脚本和校验清单 |
+| `root-cockpit-full-3.5.0.tar.gz` | 完整版，额外包含两个 Tailscale 程序 |
+| `root-cockpit-tailscale-kit-3.5.0.tar.gz` | 用于给已装 3.5.0 轻量版的车机离线补装组件 |
+| `PACKAGES.sha256` | 三个压缩包的 SHA256 |
+
+主程序选轻量版或完整版之一。轻量版可通过控制台在线下载组件。离线补装时，将独立包放到有足够剩余空间的持久存储，并使用 3.5.0 已安装的管理脚本。不要把组件包直接解压覆盖主程序的发布清单。
+
+```sh
+sh /home/tesla/tailscale-kit/bin/install-kit.sh --offline /home/tesla/root-cockpit-tailscale-kit-3.5.0.tar.gz
+```
+
+补装会启动服务。首次登录需授权，SSH 仅在已配置公钥时启动。状态、密钥和已有配置保留。网络下载源继续复用固定版本 1.106.6，在线与离线使用同一份程序哈希清单。
+
+## 构建与发布
+
+使用 Python 3.13、Node.js 22、Chrome、可通过 Node 加载的 Playwright 和支持竞态检测的 Go 1.24。项目内所有版本号以 `VERSION` 为准。前端维护 `src/ui/index.html`，标有 BEGIN / END 的生成区段维护对应的 `src/components/` 源文件。
+
+- `./release.sh` 在临时目录生成版本快照，执行回归和归档校验，全部通过后输出到 `dist/`。
+- `./release.sh --sync` 在上述检查成功后还会同步部署快照，供发布提交使用。发布前检查变更，提交并推送主分支与对应的 v 版本标签。
+- `python3 publish.py` 离线核对清单、权限和三包哈希。
+- `python3 publish.py --publish` 检查本地和远端标签，上传至 GitHub 草稿，核对四个附件的服务端摘要后公开发布。支持 GH_TOKEN 或 Git 已保存的凭据。上传中断后可重跑，已有公开版本不会被覆盖。
 
 ## 目录结构
 

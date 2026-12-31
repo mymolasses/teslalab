@@ -12,7 +12,7 @@ NO_RESTART=0
 [ "$1" = "--no-restart" ] && NO_RESTART=1
 
 # Validate the complete release before stopping the current service.
-for f in gemini-proxy/gemini-proxy gemini-proxy/libunbuf.so root-cockpit.mjs index.html cockpit-supervisor.sh custom.cockpit/config am-lossless/bridge/start-am-lossless.sh; do
+for f in tailscale-kit/bin/kit.sha256 tailscale-kit/bin/install-kit.sh tailscale-kit/bin/stage-bins.sh tailscale-kit/bin/start-tailscaled.sh tailscale-kit/bin/start-sshd.sh tailscale-kit/bin/manager.version gemini-proxy/gemini-proxy gemini-proxy/libunbuf.so root-cockpit.mjs index.html cockpit-supervisor.sh custom.cockpit/config am-lossless/bridge/start-am-lossless.sh; do
     [ -s "$SCRIPT_DIR/$f" ] || { echo "安装包不完整: $f"; exit 1; }
 done
 expected=$(sed -n "s/^const TESLALAB_VERSION = '\\([^']*\\)';/\\1/p" "$SCRIPT_DIR/root-cockpit.mjs")
@@ -57,12 +57,9 @@ if [ -f "${SCRIPT_DIR}/fc_payload.json" ] && [ ! -e /home/tesla/fc_payload.json 
     chown tesla:tesla "/home/tesla/fc_payload.json" 2>/dev/null || true
     echo "  -> synced /home/tesla/fc_payload.json"
 fi
-if [ -d "${SCRIPT_DIR}/tailscale-kit/bin" ] && {
-    { [ -f "${SCRIPT_DIR}/tailscale-kit/bin/tailscaled" ] && [ -f "${SCRIPT_DIR}/tailscale-kit/bin/tailscale" ]; } ||
-    { [ -x /home/tesla/tailscale-kit/bin/tailscaled ] && [ -x /home/tesla/tailscale-kit/bin/tailscale ]; }
-}; then
+if [ -d "${SCRIPT_DIR}/tailscale-kit/bin" ]; then
     mkdir -p /home/tesla/tailscale-kit/bin /home/tesla/tailscale-kit/state /home/tesla/tailscale-kit/run /home/tesla/tailscale-kit/log
-    for tsf in tailscale tailscaled stage-bins.sh ts start-sshd.sh start-tailscaled.sh stop-tailscaled.sh status.sh; do
+    for tsf in tailscale tailscaled kit.sha256 install-kit.sh stage-bins.sh ts start-sshd.sh start-tailscaled.sh stop-tailscaled.sh status.sh; do
         if [ -f "${SCRIPT_DIR}/tailscale-kit/bin/${tsf}" ]; then
             if [ -x "/home/tesla/tailscale-kit/bin/${tsf}" ] && cmp -s "${SCRIPT_DIR}/tailscale-kit/bin/${tsf}" "/home/tesla/tailscale-kit/bin/${tsf}"; then continue; fi
             cp -f "${SCRIPT_DIR}/tailscale-kit/bin/${tsf}" "/home/tesla/tailscale-kit/bin/${tsf}.new"

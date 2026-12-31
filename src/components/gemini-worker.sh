@@ -20,6 +20,9 @@ gemini_tick() {
             *) worker_pid='' ;;
         esac
     elif [ "$mode" = gemini ] && [ -x "$proxy" ] && [ -s /run/gemini-proxy/config.json ]; then
+        if [ -f "${RUN_DIR}/scripts/xpin_register.sh" ]; then
+            /bin/sh "${RUN_DIR}/scripts/xpin_register.sh" "$proxy" >/dev/null 2>&1 || :
+        fi
         "$proxy" -config /run/gemini-proxy/config.json </dev/null >>/tmp/gemini-proxy.out 2>&1 &
         worker_pid=$!
     fi

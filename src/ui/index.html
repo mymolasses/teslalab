@@ -681,7 +681,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
         <div class="brand-icon">TL</div>
         <div class="brand-meta">
           <div class="brand-title">TeslaLab</div>
-          <span class="brand-ver" id="appVerTag">v3.4.9</span>
+          <span class="brand-ver" id="appVerTag">v3.5.0</span>
         </div>
       </div>
       <button class="side-toggle-btn" onclick="toggleSidebar()" title="收起侧栏">
@@ -831,7 +831,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
                 <div class="card-title">Apple Music 无损<span class="ver-tag" id="ver-am_native">v1.6.0</span></div>
                 <span class="badge off" id="ov-am-badge"><span class="dot"></span>检测中</span>
               </div>
-              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.4.9 双语逐字歌词</div>
+              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.5.0 双语逐字歌词</div>
             </div>
             <div class="btn-row">
               <button class="btn primary sm" id="amPatchApplyBtn" onclick="applyAmNative(true)">应用补丁</button>
@@ -1171,7 +1171,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
             </div>
             <div class="btn-row">
               <span class="badge off" id="apeSyncBadge" style="margin-right:4px;"><span class="dot"></span>检测中</span>
-              <button class="btn danger sm" id="apeSyncBlockBtn" onclick="toggleApeSyncBlock()">屏蔽 FSD/APE 同步</button>
+              <button class="btn danger sm" disabled id="apeSyncBlockBtn" onclick="toggleApeSyncBlock()">屏蔽 FSD/APE 同步</button>
               <button class="btn sm" id="apeRefreshBtn" onclick="loadApeStatus(true)">刷新状态</button>
               <button class="btn primary sm" id="apeTriggerBtn" onclick="openApeTriggerConfirm()">一键触发获取 (Mothership)</button>
             </div>
@@ -1601,12 +1601,14 @@ function logAction(msg) {
   if (prev) prev.textContent = '[' + ts + '] ' + String(msg || '').split('\n')[0];
 }
 
+const frontendVersion=document.getElementById('appVerTag').textContent.trim();
+let tsWatching=false, syncPending=false, syncSeq=0;
 async function api(path, body) {
   const opt = body !== undefined
     ? { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) }
     : { method: 'GET' };
   const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), path === '/api/bg_reclaim' ? 4500 : path === '/api/wifi/diagnostics' ? 9500 : path === '/api/resources' ? 4500 : path === '/api/status' ? 11000 : 145000);
+  const timer = setTimeout(() => ctl.abort(), path === '/api/tailscale/install' ? 9000 : path === '/api/fsd/ape/sync' ? 38000 : path === '/api/bg_reclaim' ? 4500 : path === '/api/wifi/diagnostics' ? 9500 : path === '/api/resources' ? 4500 : path === '/api/status' ? 11000 : 145000);
   try {
     const r = await fetch(path, { ...opt, signal: ctl.signal });
     return await r.json();
@@ -1866,8 +1868,9 @@ async function refreshStatus(manual = true) {
     if (d.version) {
       const vt = document.getElementById('appVerTag');
       if (vt) {
-        vt.textContent='v'+d.version;
-        vt.title=d.build ? '构建 '+d.build : vt.textContent;
+        const backend='v'+d.version;
+        vt.textContent=frontendVersion===backend ? frontendVersion : '版本不一致';
+        vt.title='前端 '+frontendVersion+' · 后端 '+backend+' · 构建 '+(d.build || '未知');
         vt.onclick=()=>toast('TeslaLab '+vt.textContent+' · '+vt.title);
       }
     }
@@ -1952,6 +1955,7 @@ async function refreshStatus(manual = true) {
     setKpi('kpi-media', (cpOn ? 'CarPlay ON' : 'CarPlay OFF') + ' · ' + ((d.am_native?.bridge_up && d.am_native?.usb_http_up) ? '无损就绪' : '无损待机'), (cpOn || d.am_native?.bridge_up) ? 'ok' : '');
     if (!window._apeBootLoaded) {
       window._apeBootLoaded = true;
+      setTimeout(()=>watchTsInstall(),0);
       loadApeStatus(false);
     }
 
@@ -2005,7 +2009,7 @@ async function refreshStatus(manual = true) {
     if (sshS) sshS.style.display = sshOn ? 'none' : '';
     if (sshE) sshE.style.display = sshOn ? '' : 'none';
     const tsBtn = document.getElementById('tsActionBtn');
-    if (tsBtn) {
+    if (tsBtn && !tsWatching) {
       if (ts.running) {
         tsBtn.textContent = '关 Tailscale';
         tsBtn.className = 'btn danger sm';
@@ -2384,7 +2388,7 @@ function setAmWidthPreset(v) {
   if (wv) wv.textContent = v + ' px';
 }
 async function applyAmNative(restart) {
-  if (restart && !confirm('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.4.9 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
+  if (restart && !confirm('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.5.0 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
   toast('正在应用 Apple Music 原生补丁...');
   const r = await api('/api/am_native/apply', { restart, cardWidth:Number(document.getElementById('amWidth').value) });
   logAction('Apple Music 原生补丁: ' + (r.ok ? '成功' : ('失败 ' + r.error)) + '\n' + (r.output || ''));
@@ -2518,14 +2522,18 @@ function renderApeStatusData(d) {
 }
 
 function renderApeSyncState(d) {
-  if (!d) return;
-  window._apeSyncBlocked = !!d.blocked;
+  d=d||{};
+  const known=d.ok===true && ['service-shell','odin-engine'].every(k=>['run','down'].includes(d.services?.[k]));
+  window._apeSyncBlocked=known ? !!d.blocked : null;
   const sv = d.services || {};
   const badge = document.getElementById('apeSyncBadge');
   const btn = document.getElementById('apeSyncBlockBtn');
   const detail = document.getElementById('apeSyncDetail');
   if (badge) {
-    if (d.blocked) {
+    if (!known) {
+      badge.className='badge off';
+      badge.textContent='状态未知';
+    } else if (d.blocked) {
       badge.className = 'badge warn';
       badge.innerHTML = '<span class="dot"></span>同步已屏蔽';
     } else if (d.partial) {
@@ -2537,7 +2545,11 @@ function renderApeSyncState(d) {
     }
   }
   if (btn) {
-    if (d.blocked) {
+    btn.disabled=!known || syncPending;
+    if (!known) {
+      btn.textContent='请刷新状态';
+      btn.className='btn sm';
+    } else if (d.blocked) {
       btn.textContent = '恢复 FSD/APE 同步';
       btn.className = 'btn primary sm';
     } else {
@@ -2546,34 +2558,37 @@ function renderApeSyncState(d) {
     }
   }
   if (detail) {
-    detail.textContent = '同步服务状态：service-shell = ' + (sv['service-shell'] || 'unknown') + ' · odin-engine = ' + (sv['odin-engine'] || 'unknown') + (d.blocked ? '（已停止，FSD/APE 同步已屏蔽）' : '');
+    detail.textContent = (known?'':(d.error||'查询失败')+' · ')+'同步服务状态：service-shell = ' + (sv['service-shell'] || 'unknown') + ' · odin-engine = ' + (sv['odin-engine'] || 'unknown') + (d.blocked ? '（已停止，FSD/APE 同步已屏蔽）' : '');
   }
 }
 
 async function loadApeSyncStatus() {
-  try {
-    const r = await api('/api/fsd/ape/sync');
-    renderApeSyncState(r);
-  } catch {}
+  if(syncPending) return;
+  const id=++syncSeq;
+  const r=await api('/api/fsd/ape/sync').catch(()=>null);
+  if(id===syncSeq) renderApeSyncState(r);
 }
 
 async function toggleApeSyncBlock() {
+  if(syncPending || typeof window._apeSyncBlocked!=='boolean') return;
   const toUnblock = !!window._apeSyncBlocked;
   const tip = toUnblock
     ? '将执行 sv start service-shell 与 sv start odin-engine，恢复 FSD/APE 同步，确认继续？'
     : '将执行 sv stop service-shell 与 sv stop odin-engine，屏蔽 FSD/APE 同步，确认继续？';
   if (!confirm(tip)) return;
-  const btn = document.getElementById('apeSyncBlockBtn');
-  if (btn) { btn.disabled = true; btn.textContent = '执行中...'; }
-  try {
-    const r = await api('/api/fsd/ape/sync', { action: toUnblock ? 'unblock' : 'block' });
-    renderApeSyncState(r);
-    toast(r.blocked ? '已屏蔽 FSD/APE 同步（service-shell & odin-engine 已停止）' : (r.partial ? '部分服务状态异常，请查看详情' : '已恢复 FSD/APE 同步'));
-  } catch (e) {
-    toast('操作失败: ' + e.message);
-  } finally {
-    if (btn) btn.disabled = false;
+  syncPending=true;
+  ++syncSeq;
+  const btn=document.getElementById('apeSyncBlockBtn');
+  btn.disabled=true;
+  btn.textContent='执行中...';
+  const result=await api('/api/fsd/ape/sync',{action:toUnblock?'unblock':'block'}).catch(()=>null);
+  syncPending=false;
+  renderApeSyncState(result);
+  if(!result?.ok || result.partial || result.blocked===toUnblock) {
+    toast(result?.error || '未确认操作结果，请刷新状态');
+    return;
   }
+  toast(toUnblock?'已恢复同步服务':'同步服务已停止');
 }
 
 async function loadApeStatus(manual) {
@@ -3305,24 +3320,47 @@ function renderTsQr() {
   }
 }
 
-async function installTailscale() {
-  if (!confirm('当前车机未安装 Tailscale 组件（约 39 MB）。确认从远程源下载并自动校验安装、启动 tailscaled 与 SSH(2222)？')) return;
-  const btn = document.getElementById('tsActionBtn');
-  if (btn) { btn.disabled = true; btn.textContent = '下载安装中...'; }
-  toast('正在下载并安装 Tailscale 组件（约 39 MB）...');
+const tsPhases={preparing:'检查可用空间',downloading:'下载组件中',checking:'校验组件中',installing:'安装中',starting:'启动中',login:'服务已启动，请登录或授权',connected:'Tailscale 已连接',started:'服务已启动，连接待确认'};
+async function watchTsInstall(start=false) {
+  if(tsWatching) return;
+  tsWatching=true;
+  const btn=document.getElementById('tsActionBtn');
+  btn.disabled=true;
+  let refresh=start;
   try {
-    const r = await api('/api/tailscale/install', {});
-    if (r.ok) {
-      toast('Tailscale 安装并启动成功');
-      setTimeout(() => { if (typeof loadOverview === 'function') loadOverview(); }, 1200);
-    } else {
-      toast('安装失败: ' + (r.error || r.output || '未知错误'));
+    if(start) {
+      btn.textContent='正在提交安装';
+      const r=await api('/api/tailscale/install',{});
+      if(!r.ok && !r.active) throw Error(r.error||'无法启动安装');
     }
-  } catch (e) {
-    toast('安装失败: ' + e.message);
+    const deadline=Date.now()+390000;
+    let failures=0;
+    while(Date.now()<deadline) {
+      const state=await api('/api/tailscale/install').catch(()=>null);
+      if(!state || !state.phase) {
+        if(!refresh) return;
+        if(++failures>=4) throw Error('暂时无法查询，请刷新查看安装结果');
+      } else if(!state.active) {
+        if(refresh) toast(state.ok && tsPhases[state.phase] ? tsPhases[state.phase] : (state.error||'安装未完成，请重试'));
+        return;
+      } else {
+        refresh=true;
+        failures=0;
+        btn.textContent=tsPhases[state.phase]||'正在准备安装';
+      }
+      await new Promise(resolve=>setTimeout(resolve,1800));
+    }
+    throw Error('暂未确认结果，请刷新核对');
+  } catch(e) {
+    toast(e.message);
   } finally {
-    if (btn) btn.disabled = false;
+    btn.disabled=false;
+    tsWatching=false;
+    if(refresh) { btn.textContent='正在刷新状态'; refreshStatus(true); }
   }
+}
+function installTailscale() {
+  if(!tsWatching && confirm('下载并校验约 39 MB 的 Tailscale 组件？启动服务后如已配置密钥将检查 SSH。')) return watchTsInstall(true);
 }
 
 async function loadTsQrInfo(forceToast) {

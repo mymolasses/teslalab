@@ -378,7 +378,7 @@ while true; do
                 trim_log "/tmp/allplay-tesla/rootd.log"
                 trim_log "/home/tesla/tailscale-kit/log/tailscaled.log"
                 trim_log "/run/remote-screen-rtc.log"
-                find "${RUN_DIR}/staging" -maxdepth 1 -name "root-cockpit-deploy-*.tar.gz" -mmin +10 -delete 2>/dev/null || true
+                find "${RUN_DIR}/staging" -maxdepth 1 \( -name "root-cockpit-deploy-*.tar.gz" -o -name "root-cockpit-full-*.tar.gz" -o -name "root-cockpit-tailscale-kit-*.tar.gz" \) -mmin +10 -delete 2>/dev/null || true
             ) 9>&- &
             TRIM_JOB=$!
         fi

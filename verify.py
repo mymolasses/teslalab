@@ -3,7 +3,7 @@ import json,hashlib,tarfile,base64,re,tempfile
 root=Path(__file__).resolve().parent
 version=(root/'VERSION').read_text().strip()
 dest=root/'dist'
-path=dest/f'root-cockpit-deploy-{version}.tar.gz'
+path=dest/f'root-cockpit-full-{version}.tar.gz'
 def check(ok,msg):
     if not ok:raise ValueError(msg)
 digest=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
@@ -35,6 +35,8 @@ with tempfile.TemporaryDirectory() as tmp:
     check(files==m['files'],'manifest')
     check({k:(d/k).stat().st_mode & 0o777 for k in files}==m['modes'],'permissions')
     main=(d/'root-cockpit.mjs').read_text()
+    check("build: '"+m['build']+"'" in main,'backend build mismatch')
+    check(set(json.loads((root/'tests/baseline/3.4.9.json').read_text())['files']) <= files.keys(), '3.4.9 files missing')
     check(base64.b64decode(re.search(r'const UI_HTML_B64 = "([^"]+)"',main)[1])==(d/'index.html').read_bytes()==(root/'src/ui/index.html').read_bytes(),'embedded UI')
     check(digest(d/'lib/libteslahook.so')==previous['lib/libteslahook.so'],'native library changed')
     print('PASS',len(files)+1,'files incl. manifest, original native library, UI and SHA256')
