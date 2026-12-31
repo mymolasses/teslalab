@@ -55,11 +55,36 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 | 手机 App 摄像头能力 | 解锁车机侧手机 App 行车记录仪、手机 App 实时哨兵摄像头 |
 | 远程访问与维护 | 远程查看车机画面，管理 Tailscale，检查网络、资源占用和服务状态 |
 
-> **手机 App 入口说明：** 车机侧解锁后，手机 App 端相关入口如需显示，可配合 **Loon 脚本**打开（具体脚本与对应解锁入口待附）。其中 **实时哨兵摄像头**需修改手机 App（请自行研究），或直接使用快捷链接打开：
+> **手机 App 入口说明：** 车机侧解锁后，手机 App 端相关入口如需显示，可配合本仓库附带的 Loon 脚本 [docs/loon/tesla_flags.js](./docs/loon/tesla_flags.js)（纯 JS，无个人隐私，兼容 Loon / Surge / Quantumult X）打开。其中 **实时哨兵摄像头** 仍需修改手机 App（请自行研究），或直接使用快捷链接打开：
 >
 > ```text
 > tesla://dog_mode/camera/车辆17位VIN
 > ```
+
+<details>
+<summary><strong>展开查看 Loon 脚本解锁的入口明细与配置规则</strong></summary>
+
+字段编号已对照 `TeslaV4Unreal 4.64.1` 字节码校验：
+
+| 接口 | 字段 / 位 | 打开的手机 App 入口 / 能力 |
+| --- | --- | --- |
+| `/api/1/users/app_config` | `fsdStatistics`、`fsdAgreementEnabled` | FSD 统计页面与 FSD 协议入口 |
+| `/api/1/users/app_config` | `enableFsdReferral`、`enableReferralLoyaltyEntry` | FSD 引荐与忠诚度入口 |
+| `/api/1/vehicles/*/vehicle_data`（JSON） | `sentry_preview_supported`、`webcam_supported` | 哨兵预览与实时摄像头支持标记 |
+| `vehicle_data` Protobuf `TOP 7 (VehicleConfig)` | `139 webcamSupported`、`172 sentryPreviewSupported`、`176 mobileDashcamViewerVersion`、`183 isChinaVehicle=0` | 摄像头支持、哨兵预览、**手机 App 行车记录仪查看器**、解除国行标记 |
+| `vehicle_data` Protobuf `TOP 18 (VehicleDetail)` | `16 webcamAvailable`、`54 mobileDashcamViewerEnabled`、`70 fsdAppSupported`、`24 bit80` | 摄像头可用、**手机 App 行车记录仪开关**、FSD App 支持、车衣上传（`UPLOAD_CAR_WRAP`） |
+
+Loon 配置示例（开启对应域名 MITM 后启用响应体改写）：
+
+```ini
+[Script]
+http-response ^https://owner-api\.vn\.cloud\.tesla\.cn/api/1/(users/app_config|vehicles/[^/]+/vehicle_data) script-path=https://raw.githubusercontent.com/mymolasses/teslalab/main/docs/loon/tesla_flags.js, requires-body=true, timeout=10, tag=TeslaAppFlags
+
+[MITM]
+hostname = owner-api.vn.cloud.tesla.cn
+```
+
+</details>
 
 [查看完整功能清单](#功能清单) · [Apple Music 无损准备说明](#apple-music-无损播放) · [排查无线 CarPlay 与 Wi-Fi 冲突](#无线网络排查)
 
