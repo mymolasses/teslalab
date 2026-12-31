@@ -1,5 +1,16 @@
 # 更新日志 (Changelog)
 
+## 3.6.0-beta.1
+
+- **CarPlay 重大升级（Beta，待 Codex 审核，暂未部署实车）**：集成 `taylorosie13/allplay-tesla@6819bbc`（`v2026.26.300.12-wired.1`，无 MFi 证书，基于上游 `XiaoMiku01/allplay-tesla@37a2c25` MIT 协议）：
+  1. **用户态 USB 有线 CarPlay**：`libusb` + NCM + lwIP IPv6（免内核驱动），有线优先暂停无线与插拔自动切换，支持有线 iAP2 GPS/轮速/车况/通话/封面桥接。
+  2. **全屏车速与 AP/TACC 状态 HUD（新增独立开关）**：全屏模式下在电池图标下方实时显示 `km/h` 与 AP/TACC 状态；控制台新增 `cpSpeedHudToggle` 开关（`POST /api/carplay/speed_hud`，持久化至 `/home/tesla/teslalab-carplay-speed-hud`，`start_allplay.sh` 与 `restart_media.sh` 透传 `ALLPLAY_SPEED_HUD=0|1`，关闭时立即清除 X11 `_ALLPLAY_SPEED_V1`）。
+  3. **Tesla 左侧媒体卡片桥接**：同步曲目/封面并去重转发 Play/Pause 按键。
+  4. **自动释放/恢复蓝牙 HFP**：CarPlay 激活时释放 iPhone 蓝牙 HFP 通道以修复高德等第三方语音输入（统一走 `plug:speechrec`），断开后自动恢复。
+  5. **Tesla OEM 车标图标与 `restart_media.sh` cgroup OOM 逃逸保护**（同时保留原有 `ALLPLAY_DISPLAY_DPI` 透传）。
+- **审核提示**：预编译二进制来自 `2026.26.300.12`（AMD MCU3，无 MFi 证书）；如需在 `2026.26.200.11` 上源头禁用 `SpeedPublisher` 线程，可在 `mymolasses/allplay-tesla-taylorosie13` 的 `src/receiver/speed_publisher.h` `start()` 入口读取 `ALLPLAY_SPEED_HUD=0` 并重编。
+- 构建脚本 `build.py` 支持 `-beta.<n>` 版本号格式校验。
+
 ## 3.5.2
 
 - 隐私与凭据脱敏：清空公开代码中 `apple-lossless-ui.js` 与 `am-lossless-bridge.mjs` 预填的 `wrapperToken` 默认值，并移除私有域名节点预设，改由用户自行配置或通过环境变量/私有部署脚本注入。

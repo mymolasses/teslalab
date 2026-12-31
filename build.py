@@ -6,7 +6,7 @@ deploy=Path('deploy')
 import json,gzip,io
 if not __debug__:raise RuntimeError("Build checks require Python without -O")
 version=(root/'VERSION').read_text().strip()
-if not re.fullmatch(r'\d+\.\d+\.\d+(?:-rc\d+)?',version):raise ValueError(version)
+if not re.fullmatch(r'\d+\.\d+\.\d+(?:-rc\d+|-beta\.\d+)?',version):raise ValueError(version)
 tag='tl-'+version
 (deploy/'tailscale-kit/bin/manager.version').write_text(version+'\n')
 # Source components stay separate; the deployed pages run without module loading.
@@ -91,11 +91,11 @@ def replace(path,pattern,value):
     if new!=old:path.write_text(new)
 replace(deploy/'root-cockpit.mjs',"const TESLALAB_VERSION = '[^']+';",f"const TESLALAB_VERSION = '{version}';")
 replace(deploy/'am-lossless/bridge/am-lossless-bridge.mjs','const VERSION = "[^"]+";',f'const VERSION = "{version}";')
-replace(deploy/'update-media-ui.sh',r'teslalab-media-backup-\d+\.\d+\.\d+(?:-rc\d+)?',f'teslalab-media-backup-{version}')
-replace(Path('src/ui/index.html'),r'(?<=id="appVerTag">v)\d+\.\d+\.\d+(?:-rc\d+)?',version)
+replace(deploy/'update-media-ui.sh',r'teslalab-media-backup-\d+\.\d+\.\d+(?:-rc\d+|-beta\.\d+)?',f'teslalab-media-backup-{version}')
+replace(Path('src/ui/index.html'),r'(?<=id="appVerTag">v)\d+\.\d+\.\d+(?:-rc\d+|-beta\.\d+)?',version)
 for path in [Path('src/ui/index.html'),deploy/'scripts/patch_am_native.sh',deploy/'update-media-ui.sh',
              deploy/'am-lossless/webapp/apple-lossless-ui.js',deploy/'am-lossless/webapp/_am_wasm/am-wasm-player.js']:
-    replace(path,r'(?:patch)?113rc\d+(?:sp\d+)?|tl-\d+\.\d+\.\d+(?:-rc\d+)?',tag)
+    replace(path,r'(?:patch)?113rc\d+(?:sp\d+)?|tl-\d+\.\d+\.\d+(?:-rc\d+|-beta\.\d+)?',tag)
 # Existing TSV is authoritative. Only project its existing records into the JSON view.
 rows=[]
 for line in (deploy/'am-lossless/am-native-patches.tsv').read_text().splitlines():

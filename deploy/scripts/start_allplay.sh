@@ -115,4 +115,21 @@ printf '%s\n' "$dpi" > "$phone.tmp.$$"
 chown tesla:tesla "$phone.tmp.$$" 2>/dev/null || true
 mv -f "$phone.tmp.$$" "$phone"
 # END dpi projection
+# BEGIN speed hud projection
+shud_pref=/home/tesla/teslalab-carplay-speed-hud
+shud_state=/tmp/allplay-tesla/phone-state/speed_hud
+shud=$(cat "$shud_pref" 2>/dev/null | tr -d ' \r\n')
+case "$shud" in
+    0|false|off|no) shud=0 ;;
+    *) shud=1 ;;
+esac
+export ALLPLAY_SPEED_HUD="$shud"
+mkdir -p "$(dirname "$shud_state")"
+printf '%s\n' "$shud" > "$shud_state.tmp.$$"
+chown tesla:tesla "$shud_state.tmp.$$" 2>/dev/null || true
+mv -f "$shud_state.tmp.$$" "$shud_state"
+if [ "$shud" = "0" ] && command -v xprop >/dev/null 2>&1; then
+    DISPLAY=:0 xprop -root -remove _ALLPLAY_SPEED_V1 >/dev/null 2>&1 || true
+fi
+# END speed hud projection
 /bin/sh /tmp/allplay-tesla/restart_media.sh

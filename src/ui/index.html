@@ -695,7 +695,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
         <div class="brand-icon">TL</div>
         <div class="brand-meta">
           <div class="brand-title">TeslaLab</div>
-          <span class="brand-ver" id="appVerTag">v3.5.2</span>
+          <span class="brand-ver" id="appVerTag">v3.6.0-beta.1</span>
         </div>
       </div>
       <button class="side-toggle-btn" onclick="toggleSidebar()" title="收起侧栏">
@@ -845,7 +845,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
                 <div class="card-title">Apple Music 无损<span class="ver-tag" id="ver-am_native">v1.6.0</span></div>
                 <span class="badge off" id="ov-am-badge"><span class="dot"></span>检测中</span>
               </div>
-              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.5.2 双语逐字歌词</div>
+              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.6.0-beta.1 双语逐字歌词</div>
             </div>
             <div class="btn-row">
               <button class="btn primary sm" id="amPatchApplyBtn" onclick="applyAmNative(true)">应用补丁</button>
@@ -861,10 +861,10 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
             <div>
               <div class="bento-eyebrow">CARPLAY</div>
               <div class="card-head">
-                <div class="card-title">无线 CarPlay<span class="ver-tag" id="ver-carplay">v1.0.0</span></div>
+                <div class="card-title">无线 / 有线 CarPlay<span class="ver-tag" id="ver-carplay">v1.1.0-beta.1</span></div>
                 <span class="badge off" id="ov-cp-badge"><span class="dot"></span>检测中</span>
               </div>
-              <div class="card-desc" id="ov-cp-desc">原生应用栏「CarPlay」图标 · 底部 Dock / 宽屏布局 / Tesla 车标设置</div>
+              <div class="card-desc" id="ov-cp-desc">有线 USB 优先 + 无线 · 左侧媒体卡片桥接 · 自动 HFP 麦克风切换 · Tesla OEM 车标</div>
             </div>
             <div class="card-desc" id="cpChannels" aria-live="polite">正在读取 Wi-Fi 信道…</div>
             <div class="cpScale">
@@ -876,6 +876,10 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
                 <button class="btn sm" id="cpDpiApplyBtn" onclick="applyCarplayDpi(true)">保存并重启 CarPlay</button>
               </div>
             </div>
+            <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;cursor:pointer;font-size:13.5px;">
+              <span>全屏车速 / AP 状态显示<span style="display:block;font-size:12px;color:var(--muted);">全屏模式下在电池图标下方显示 km/h 与 AP/TACC 状态</span></span>
+              <input type="checkbox" id="cpSpeedHudToggle" checked onchange="toggleCarplaySpeedHud(this.checked)">
+            </label>
             <div class="btn-row">
               <button class="btn primary sm" id="cpStartBtn" onclick="carplayAction('start')">启动 / 重启 CarPlay</button>
               <button class="btn danger sm" id="cpStopBtn" style="display:none;" onclick="carplayAction('stop')">停止 CarPlay</button>
@@ -1987,6 +1991,10 @@ async function refreshStatus(manual = true) {
       if(rng)rng.value=String(dpiNum||132);
       if (val) val.textContent = dpiNum >= 80 ? (dpiNum + ' DPI') : '默认';
     }
+    const cpSpeedHudEl = document.getElementById('cpSpeedHudToggle');
+    if (cpSpeedHudEl && typeof cp.speed_hud === 'boolean') {
+      cpSpeedHudEl.checked = cp.speed_hud;
+    }
     const cpStart = document.getElementById('cpStartBtn');
     const cpStop = document.getElementById('cpStopBtn');
     if (cpStart) cpStart.textContent = cpOn ? '重启 CarPlay' : '启动 CarPlay';
@@ -2439,7 +2447,7 @@ function setAmWidthPreset(v) {
   if (wv) wv.textContent = v + ' px';
 }
 async function applyAmNative(restart) {
-  if (restart && !confirm('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.5.2 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
+  if (restart && !confirm('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.6.0-beta.1 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
   toast('正在应用 Apple Music 原生补丁...');
   const r = await api('/api/am_native/apply', { restart, cardWidth:Number(document.getElementById('amWidth').value) });
   logAction('Apple Music 原生补丁: ' + (r.ok ? '成功' : ('失败 ' + r.error)) + '\n' + (r.output || ''));
@@ -3140,6 +3148,29 @@ async function applyCarplayDpi(restart) {
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '保存并重启 CarPlay'; }
     setTimeout(refreshStatus, 1200);
+  }
+}
+
+async function toggleCarplaySpeedHud(enabled) {
+  const on = !!enabled;
+  const el = document.getElementById('cpSpeedHudToggle');
+  if (el) el.disabled = true;
+  toast(on ? '正在开启全屏车速 / AP 状态显示...' : '正在关闭全屏车速 / AP 状态显示...');
+  try {
+    const r = await api('/api/carplay/speed_hud', { enabled: on });
+    logAction('carplay speed_hud=' + (on ? '1' : '0') + ': ' + (r.ok ? 'OK' : (r.error || 'FAIL')) + '\n' + (r.output || ''));
+    if (r.ok) {
+      toast(on ? '已开启全屏车速 / AP 状态显示（下次启动/重启 CarPlay 生效）' : '已关闭全屏车速 / AP 状态显示');
+    } else {
+      if (el) el.checked = !on;
+      toast('设置失败: ' + (r.error || ''));
+    }
+  } catch (e) {
+    if (el) el.checked = !on;
+    toast('请求异常: ' + e.message);
+  } finally {
+    if (el) el.disabled = false;
+    setTimeout(refreshStatus, 800);
   }
 }
 

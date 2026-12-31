@@ -38,6 +38,29 @@ async function applyCarplayDpi(restart) {
   }
 }
 
+async function toggleCarplaySpeedHud(enabled) {
+  const on = !!enabled;
+  const el = document.getElementById('cpSpeedHudToggle');
+  if (el) el.disabled = true;
+  toast(on ? '正在开启全屏车速 / AP 状态显示...' : '正在关闭全屏车速 / AP 状态显示...');
+  try {
+    const r = await api('/api/carplay/speed_hud', { enabled: on });
+    logAction('carplay speed_hud=' + (on ? '1' : '0') + ': ' + (r.ok ? 'OK' : (r.error || 'FAIL')) + '\n' + (r.output || ''));
+    if (r.ok) {
+      toast(on ? '已开启全屏车速 / AP 状态显示（下次启动/重启 CarPlay 生效）' : '已关闭全屏车速 / AP 状态显示');
+    } else {
+      if (el) el.checked = !on;
+      toast('设置失败: ' + (r.error || ''));
+    }
+  } catch (e) {
+    if (el) el.checked = !on;
+    toast('请求异常: ' + e.message);
+  } finally {
+    if (el) el.disabled = false;
+    setTimeout(refreshStatus, 800);
+  }
+}
+
 async function carplayAction(action) {
   if(action==='start'&&!confirm('启动过程可能重载车机界面，请确认已停稳挂 P 挡。'))return;
   toast(action === 'start' ? '正在启动无线 CarPlay...' : '正在停止无线 CarPlay...');

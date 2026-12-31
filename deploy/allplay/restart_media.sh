@@ -6,6 +6,12 @@ export PATH
 base=/tmp/allplay-tesla
 [ "$(id -u)" = 0 ] || exit 1
 
+# Escape restricted cgroups (e.g. /udevd's 200MB memory limit when launched from
+# a USB-triggered reverse SSH session) so CarPlay never triggers /udevd OOM.
+for _cg in /sys/fs/cgroup/cgroup.procs /sys/fs/cgroup/memory/cgroup.procs /sys/fs/cgroup/memory/tasks; do
+    [ -w "$_cg" ] && echo $$ > "$_cg" 2>/dev/null || true
+done
+
 # Only the observer uses the SSH terminal. The restart owns a separate session
 # and writes directly to a regular file, even after the observer disappears.
 case ${1-} in
@@ -209,7 +215,7 @@ if [ ! -e "$service/run" ]; then : > "$service/down"; fi
     if [ "$diagnostics" = 1 ]; then
         echo 'exec ./allplay-usb </dev/null >>/run/allplay-usb.log 2>&1'
     else
-        echo "export ALLPLAY_BT_ADAPTER=${ALLPLAY_BT_ADAPTER:-auto} ALLPLAY_MIC=${ALLPLAY_MIC-on} ALLPLAY_PACING=${ALLPLAY_PACING-on} ALLPLAY_DISPLAY_DPI=${ALLPLAY_DISPLAY_DPI:-132}"
+        echo "export ALLPLAY_BT_ADAPTER=${ALLPLAY_BT_ADAPTER:-auto} ALLPLAY_MIC=${ALLPLAY_MIC-on} ALLPLAY_PACING=${ALLPLAY_PACING-on} ALLPLAY_DISPLAY_DPI=${ALLPLAY_DISPLAY_DPI:-132} ALLPLAY_SPEED_HUD=${ALLPLAY_SPEED_HUD:-1}"
         echo 'exec ./allplay-rootd --service </dev/null >>../rootd.log 2>&1'
     fi
 } > "$service/run.new"

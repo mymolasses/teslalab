@@ -1,32 +1,28 @@
 {
-  "imported_from": "allplay-tesla-ci@52697395575",
-  "reference_only": "allplay-tesla-upstream@522576e",
-  "build_options": null,
-  "verified_rebuild": true,
+  "imported_from": "taylorosie13/allplay-tesla@6819bbc (v2026.26.300.12-wired.1)",
+  "upstream_base": "XiaoMiku01/allplay-tesla@37a2c25 (MIT License)",
+  "fork_mirror": "mymolasses/allplay-tesla-taylorosie13",
+  "release_asset": "allplay-tesla-2026.26.300.12-amd-no-mfi.tar.gz",
+  "release_asset_sha256": "5570a92a245fa6f8112c83bf8c2b54355f3185b3144c35a8605240f0697f6eba",
+  "target_firmware_note": "Prebuilt from 2026.26.300.12 AMD MCU3 (no MFi cert); verify compatibility on 2026.26.200.11 before live deploy",
+  "features": [
+    "wired_usb_carplay_libusb_ncm_lwip_ipv6",
+    "fullscreen_speed_and_ap_hud_with_toggle",
+    "tesla_left_media_card_bridge",
+    "auto_hfp_release_restore_for_3rd_party_mic",
+    "tesla_oem_icon_and_cgroup_oom_escape"
+  ],
+  "verified_rebuild": false,
   "sha256": {
-    "deploy/allplay/apps/AllPlayView/allplay.png": "084f17e5ac0ad8b57ed294b0743c5c31d6ffec120bbd31c930b3d8a7f932d449",
-    "deploy/allplay/apps/AllPlayView/app.conf": "df97bfb06de530a58a4fe4ecc18cfbed50e182f8df6c26501968b8516fcb8015",
-    "deploy/allplay/apps/AllPlayView/libAllPlayView.so": "8feebf58a856dcfcf9c19cd68150422a7cd3b4cfe5617a19abf19af986e9c42d",
-    "deploy/allplay/bin/allplay-rootd": "8a51972a1f359410300bf4a28e867ba13970400734a807b4536903bc3388efa0",
-    "deploy/allplay/bin/allplay-usb": "ea85a59ca5c9035a2856977d40d92355b4fd0d01a681a32afcbfc549444b825b",
-    "deploy/allplay/bin/carplay-allplay": "0e801e876030eae5eb081af022b4be8366095dd8978a85a3d47e4c22ed5e5cd8",
-    "deploy/allplay/bin/carplay-view": "7856e5fd0f302ee028689e792601ac2d93934dda7f9e5fd356ecc4ec94038429",
-    "deploy/allplay/inject/allplay_sched4.so": "c802bfe93f50df5d68065853bc6d90367bc69e23d407391e9717840aaeadc5e8",
-    "deploy/allplay/inject/ptrace_call": "db34c73c03e59cd46e20e9ef7a6af4ffd2a739f5ba12ccaa6ae1e8daeaecdf4f",
-    "deploy/allplay/restart_media.sh": "b4701bda4fe97e4531285c3ef8d9f16dfe2391859e44006178103390359fdc44"
-  },
-  "ui_override": {
-    "run": 52764194496,
-    "commit": "fd9a2e7c06be8e73869b7cba7b288b081ffee673",
-    "files": [
-      "allplay.png"
-    ]
-  },
-  "plugin_override": {
-    "run": 52767839721,
-    "commit": "9ab112fb9576af3f86c08cd430811884987e6535",
-    "files": [
-      "libAllPlayView.so"
-    ]
+    "deploy/allplay/apps/AllPlayView/allplay.png": "153c252abb303ff0f5e0eb62a2ec51301a7e52766e6ab030f9f430536914022b",
+    "deploy/allplay/apps/AllPlayView/app.conf": "dd8aa298a50e7b7f817e24f656c27fa85e1314473160ee1cdb2845e15f424095",
+    "deploy/allplay/apps/AllPlayView/libAllPlayView.so": "b41d130d0c9d3b3d78b47fd401cbf6d40475576bf1d3006c7dab7163299f756d",
+    "deploy/allplay/bin/allplay-rootd": "e781bd3bde8fa22cd58468ce6d9afcd9189f88ccd8ab89d8070e07f2a2f56833",
+    "deploy/allplay/bin/allplay-usb": "5e380fef34845d53b4d7576c684d2d8769e02864c551c623f16cbe522357752a",
+    "deploy/allplay/bin/carplay-allplay": "e3fb9b43e6fc2bbe1c8126f16b41a36e7c3ac8320d4c6bf6f54fcc00d8eaaf5e",
+    "deploy/allplay/bin/carplay-view": "452eaf5d8558aba4f30bdfd8ed32f48eb3062970ddd595a2c4cb394e0e545b89",
+    "deploy/allplay/inject/allplay_sched4.so": "0b46a8b81241ca502d2b88ee1bf51eee6244a12839c3f60c3acbe2f11967d195",
+    "deploy/allplay/inject/ptrace_call": "dc7cfa8f75adba6752f76b112c0b1eb9417e9204b4addba1271fc89bfd6ffb18",
+    "deploy/allplay/restart_media.sh": "90b0ea3d4f5fae054f98322c9e20295f5e43d7f2dd8a28a14d49d069c8aa2ba8"
   }
 }
