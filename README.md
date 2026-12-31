@@ -2,7 +2,7 @@
 
 TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用、查看车辆配置和排查连接问题。
 
-**[下载 v3.5.0](https://github.com/mymolasses/teslalab/releases/tag/v3.5.0)** · [项目须知](#项目须知) · [功能概况](#功能概况) · [AI 提示词](#ai-提示词) · [FSD 降级处理](#fsd-配置下发与降级排查) · [无线网络排查](#无线网络排查) · [功能清单](#功能清单) · [构建与发布](#构建与发布) · [更新日志](./CHANGELOG.md) · [友情链接](#友情链接与致谢)
+**[下载 v3.5.0](https://github.com/mymolasses/teslalab/releases/tag/v3.5.0)** · [项目须知](#项目须知) · [功能概况](#功能概况) · [界面预览](#界面预览) · [AI 提示词](#ai-提示词) · [FSD 降级处理](#fsd-配置下发与降级排查) · [无线网络排查](#无线网络排查) · [功能清单](#功能清单) · [构建与发布](#构建与发布) · [更新日志](./CHANGELOG.md) · [友情链接](#友情链接与致谢)
 
 ## 项目须知
 
@@ -27,6 +27,29 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 | 远程访问与维护 | 远程查看车机画面，管理 Tailscale，检查网络、资源占用和服务状态 |
 
 [查看完整功能清单](#功能清单) · [Apple Music 无损准备说明](#apple-music-无损播放) · [排查无线 CarPlay 与 Wi-Fi 冲突](#无线网络排查)
+
+### 界面预览
+
+以下截图来自 TeslaLab v3.5.0 实际控制台页面，使用模拟数据展示不同状态。点击图片可查看原图。
+
+| 日间模式 | 夜间模式 |
+| :---: | :---: |
+| [![融合版日间控制总览](./docs/screenshots/hybrid-day.png)](./docs/screenshots/hybrid-day.png) | [![融合版夜间控制总览](./docs/screenshots/hybrid-night.png)](./docs/screenshots/hybrid-night.png) |
+| **融合版 · 控制总览** | **融合版 · 控制总览** |
+| [![分栏版日间 FSD 与 APE 摘要](./docs/screenshots/split-day.png)](./docs/screenshots/split-day.png) | [![分栏版夜间 FSD 与 APE 摘要](./docs/screenshots/split-night.png)](./docs/screenshots/split-night.png) |
+| **分栏版 · FSD 与 APE 摘要** | **分栏版 · FSD 与 APE 摘要** |
+
+#### FSD 与 APE 详情
+
+打开「FSD 与 APE」后，先对照左右两张卡片的 **生效状态（Effective）**，再看下方置顶的车端配置。以下分别展示两种授权等级，日夜模式只影响外观。
+
+**融合版 · 日间**　主节点 APE 和备节点 APEB 均显示绿色 `self-driving`。
+
+![融合版日间 FSD 与 APE 详情，主备节点均显示 self-driving](./docs/screenshots/ape-hybrid-day.png)
+
+**分栏版 · 夜间**　两个节点均显示黄色 `enhanced`。若此前显示 `self-driving`，请参考 [FSD 降级处理说明](#fsd-配置下发与降级排查)。
+
+![分栏版夜间 FSD 与 APE 详情，主备节点均显示 enhanced](./docs/screenshots/ape-split-night.png)
 
 ### AI 提示词
 
