@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory(prefix='tl-release-') as tmp:
             shutil.copytree(src,work/name,ignore=shutil.ignore_patterns('.DS_Store','__pycache__','.git','*.bak','*.log','*.tmp','node_modules'))
         else: shutil.copy2(src,work/name)
     baseline=set(json.loads((root/'tests/baseline/3.4.9.json').read_text())['files'])
-    allowed=baseline|{'release.json','tailscale-kit/bin/kit.sha256','tailscale-kit/bin/install-kit.sh'}
+    allowed=baseline|{'allplay/NOTICE.txt','release.json','tailscale-kit/bin/kit.sha256','tailscale-kit/bin/install-kit.sh'}
     actual={str(p.relative_to(work/'deploy')) for p in (work/'deploy').rglob('*') if p.is_file()}
     if actual-allowed: raise ValueError('Review unexpected release files: '+str(actual-allowed))
     env=dict(os.environ)

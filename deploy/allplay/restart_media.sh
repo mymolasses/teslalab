@@ -52,6 +52,10 @@ fail() { echo "$*" >&2; exit 1; }
 [ "$#" = 0 ] || fail "Usage: restart_media.sh"
 [ -d "$rsv/current" ] && [ -d "$modes" ] && command -v sv >/dev/null &&
     pgrep -x runsvdir >/dev/null || fail "System runit is unavailable"
+case ${ALLPLAY_WIRED:-on} in on|off) ;; *) fail "Invalid wired preference" ;; esac
+case ${ALLPLAY_MEDIA_CARD:-on} in on|off) ;; *) fail "Invalid media preference" ;; esac
+case ${ALLPLAY_CARPLAY_HFP:-keep} in keep|auto) ;; *) fail "Invalid HFP preference" ;; esac
+case ${ALLPLAY_DISPLAY_DPI:-132} in 8[0-9]|9[0-9]|1[0-7][0-9]|180) ;; *) fail "Invalid DPI" ;; esac
 case ${ALLPLAY_BT_ADAPTER:-auto} in auto|front|rear) ;; *) fail "Invalid ALLPLAY_BT_ADAPTER" ;; esac
 case ${ALLPLAY_MIC-on} in on|off) ;; *) fail "Invalid ALLPLAY_MIC" ;; esac
 case ${ALLPLAY_PACING-on} in on|off) ;; *) fail "Invalid ALLPLAY_PACING" ;; esac
@@ -209,6 +213,7 @@ if [ ! -e "$service/run" ]; then : > "$service/down"; fi
     if [ "$diagnostics" = 1 ]; then
         echo 'exec ./allplay-usb </dev/null >>/run/allplay-usb.log 2>&1'
     else
+        echo "export ALLPLAY_WIRED=${ALLPLAY_WIRED:-on} ALLPLAY_MEDIA_CARD=${ALLPLAY_MEDIA_CARD:-on} ALLPLAY_CARPLAY_HFP=${ALLPLAY_CARPLAY_HFP:-keep}"
         echo "export ALLPLAY_BT_ADAPTER=${ALLPLAY_BT_ADAPTER:-auto} ALLPLAY_MIC=${ALLPLAY_MIC-on} ALLPLAY_PACING=${ALLPLAY_PACING-on} ALLPLAY_DISPLAY_DPI=${ALLPLAY_DISPLAY_DPI:-132}"
         echo 'exec ./allplay-rootd --service </dev/null >>../rootd.log 2>&1'
     fi

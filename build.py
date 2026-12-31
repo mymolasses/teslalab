@@ -6,7 +6,7 @@ deploy=Path('deploy')
 import json,gzip,io
 if not __debug__:raise RuntimeError("Build checks require Python without -O")
 version=(root/'VERSION').read_text().strip()
-if not re.fullmatch(r'\d+\.\d+\.\d+(?:-rc\d+)?',version):raise ValueError(version)
+if not re.fullmatch(r'\d+\.\d+\.\d+(?:-rc\d+|-beta\.\d+)?',version):raise ValueError(version)
 tag='tl-'+version
 (deploy/'tailscale-kit/bin/manager.version').write_text(version+'\n')
 # Source components stay separate; the deployed pages run without module loading.
@@ -52,6 +52,16 @@ inline('deploy/am-lossless/webapp/apple-lossless-ui.js','retention-client')
 provenance=json.loads(Path('allplay-provenance.json').read_text())
 actual={str(f):hashlib.sha256(f.read_bytes()).hexdigest() for f in Path('deploy/allplay').rglob('*') if f.is_file()}
 if provenance['sha256']!=actual: raise ValueError('AllPlay files differ from allplay-provenance.json')
+# Refuse mixed firmware or launcher names, even after manifest regeneration.
+ap=deploy/'allplay'
+view=(ap/'apps/AllPlayView/libAllPlayView.so').read_bytes()
+for expected in ('c21fcac2164ca9884cc31bef9b8083fc172442c0','53113154a44b964212a9d756792645ac682ded0b','118ff227547a3546149b26cb24839423503523a1'):
+    if expected.encode() not in view: raise ValueError('Expected 200.11 QtCar libraries')
+assert 'name="CarPlay"' in (ap/'apps/AllPlayView/app.conf').read_text()
+assert all(b'CarPlay\0' in b for b in (view,(ap/'inject/allplay_sched4.so').read_bytes()))
+receiver=(ap/'bin/carplay-allplay').read_bytes()
+assert all(k in receiver for k in (b'phone-state/speed_hud',b'phone-state/display_dpi',b'ALLPLAY_WIRED',b'ALLPLAY_MEDIA_CARD'))
+assert b'ALLPLAY_DISPLAY_DPI' in (ap/'bin/allplay-rootd').read_bytes()
 # Generate both menus from the encoder presets, including the true frame rate.
 labels={'relay':'省流','fast':'流畅','balanced':'高清','native':'原画'}
 specs=re.findall(r'Name: "(\w+)", Width: (\d+), Height: (\d+), FPS: (\d+),',Path('remote-screen-rtc/main.go').read_text())
@@ -91,11 +101,11 @@ def replace(path,pattern,value):
     if new!=old:path.write_text(new)
 replace(deploy/'root-cockpit.mjs',"const TESLALAB_VERSION = '[^']+';",f"const TESLALAB_VERSION = '{version}';")
 replace(deploy/'am-lossless/bridge/am-lossless-bridge.mjs','const VERSION = "[^"]+";',f'const VERSION = "{version}";')
-replace(deploy/'update-media-ui.sh',r'teslalab-media-backup-\d+\.\d+\.\d+(?:-rc\d+)?',f'teslalab-media-backup-{version}')
-replace(Path('src/ui/index.html'),r'(?<=id="appVerTag">v)\d+\.\d+\.\d+(?:-rc\d+)?',version)
+replace(deploy/'update-media-ui.sh',r'teslalab-media-backup-\d+\.\d+\.\d+(?:-rc\d+|-beta\.\d+)?',f'teslalab-media-backup-{version}')
+replace(Path('src/ui/index.html'),r'(?<=id="appVerTag">v)\d+\.\d+\.\d+(?:-rc\d+|-beta\.\d+)?',version)
 for path in [Path('src/ui/index.html'),deploy/'scripts/patch_am_native.sh',deploy/'update-media-ui.sh',
              deploy/'am-lossless/webapp/apple-lossless-ui.js',deploy/'am-lossless/webapp/_am_wasm/am-wasm-player.js']:
-    replace(path,r'(?:patch)?113rc\d+(?:sp\d+)?|tl-\d+\.\d+\.\d+(?:-rc\d+)?',tag)
+    replace(path,r'(?:patch)?113rc\d+(?:sp\d+)?|tl-\d+\.\d+\.\d+(?:-rc\d+|-beta\.\d+)?',tag)
 # Existing TSV is authoritative. Only project its existing records into the JSON view.
 rows=[]
 for line in (deploy/'am-lossless/am-native-patches.tsv').read_text().splitlines():

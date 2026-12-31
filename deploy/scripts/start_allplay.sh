@@ -115,4 +115,20 @@ printf '%s\n' "$dpi" > "$phone.tmp.$$"
 chown tesla:tesla "$phone.tmp.$$" 2>/dev/null || true
 mv -f "$phone.tmp.$$" "$phone"
 # END dpi projection
+cp_pref() {
+    value=$(cat "/home/tesla/teslalab-carplay-$1" 2>/dev/null || true)
+    case "$value" in 0|1) printf '%s' "$value" ;; *) printf '%s' "$2" ;; esac
+}
+ALLPLAY_WIRED=on
+ALLPLAY_MEDIA_CARD=on
+ALLPLAY_CARPLAY_HFP=keep
+if [ "$(cp_pref wired 1)" = 0 ]; then ALLPLAY_WIRED=off; fi
+if [ "$(cp_pref media_card 1)" = 0 ]; then ALLPLAY_MEDIA_CARD=off; fi
+if [ "$(cp_pref hfp 0)" = 1 ]; then ALLPLAY_CARPLAY_HFP=auto; fi
+export ALLPLAY_WIRED ALLPLAY_MEDIA_CARD ALLPLAY_CARPLAY_HFP
+hud=/tmp/allplay-tesla/phone-state/speed_hud
+hud_tmp=$(mktemp "$hud.XXXXXX")
+cp_pref speed_hud 1 > "$hud_tmp"
+chmod 0644 "$hud_tmp"
+mv -f "$hud_tmp" "$hud"
 /bin/sh /tmp/allplay-tesla/restart_media.sh

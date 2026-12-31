@@ -38,9 +38,30 @@ async function applyCarplayDpi(restart) {
   }
 }
 
+async function saveCarplayOption(el) {
+  const key=el.id.slice(6), enabled=el.checked;
+  window.cpOptionSaving=true;
+  el.dataset.saving='1';
+  const options=document.querySelectorAll('[id^="cpOpt_"]');
+  options.forEach(opt=>opt.disabled=true);
+  try {
+    const result=await api('/api/carplay/preference',{key,enabled});
+    if(!result.ok) throw new Error(result.error||'保存失败');
+    toast(result.live?'已更新车速显示设置':'已保存，下次启动 CarPlay 时生效');
+  } catch(e) {
+    el.checked=!enabled;
+    toast(e.message);
+  } finally {
+    delete el.dataset.saving;
+    window.cpOptionSaving=false;
+    options.forEach(opt=>opt.disabled=false);
+    setTimeout(refreshStatus,500);
+  }
+}
+
 async function carplayAction(action) {
   if(action==='start'&&!confirm('启动过程可能重载车机界面，请确认已停稳挂 P 挡。'))return;
-  toast(action === 'start' ? '正在启动无线 CarPlay...' : '正在停止无线 CarPlay...');
+  toast(action === 'start' ? '正在启动CarPlay...' : '正在停止CarPlay...');
   const r = await api('/api/carplay/' + action, {}).catch(e=>({ok:false,error:e.message}));
   logAction('carplay ' + action + ': ' + (r.ok ? 'OK' : r.error) + '\n' + (r.output || ''));
   toast(r.ok ? (action === 'start' ? 'CarPlay 已启动' : 'CarPlay 已停止') : ('操作失败: ' + (r.error || '')));

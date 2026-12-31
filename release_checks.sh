@@ -3,6 +3,7 @@ set -eu
 cd "$(dirname "$0")"
 python3 tests/wifi.py
 python3 build.py
+node tests/carplay-options.cjs
 python3 tests/maintenance.py
 python3 tests/workers.py
 python3 tests/services.py

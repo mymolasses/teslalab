@@ -7,7 +7,7 @@ args=argparse.ArgumentParser()
 args.add_argument('--base',type=Path,default=Path('tests/baseline/3.1.1.json'))
 source=args.parse_args().base
 base=json.loads(source.read_text())
-if not re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+(?:-rc[0-9]+)?',base['version']): raise ValueError('invalid baseline version')
+if not re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+(?:-rc[0-9]+|-beta[.][0-9]+)?',base['version']): raise ValueError('invalid baseline version')
 if base.get('variant')=='lite':raise ValueError('select a full baseline')
 target=json.loads(Path('deploy/release.json').read_text())
 version=Path('VERSION').read_text().strip()

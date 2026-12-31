@@ -86,7 +86,7 @@ case "$from" in /*) ;; *) exit 2 ;; esac
 [ ! "$base" -ef "$from" ]
 manifest=$from/release.json
 newver=$(jq -er '.version' <"$manifest")
-printf '%s\n' "$newver" | grep -Eq '^[0-9]+[.][0-9]+[.][0-9]+$' || exit 1
+printf '%s\n' "$newver" | grep -Eq '^[0-9]+[.][0-9]+[.][0-9]+(-beta[.][0-9]+|-rc[0-9]+)?$' || exit 1
 for f in "$file" $extra; do
     [ -f "$from/$f" ] && [ -f "$base/$f" ] || exit 1
     digest=$(jq -er --arg f "$f" '.files[$f]' <"$manifest")

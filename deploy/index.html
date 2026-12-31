@@ -695,7 +695,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
         <div class="brand-icon">TL</div>
         <div class="brand-meta">
           <div class="brand-title">TeslaLab</div>
-          <span class="brand-ver" id="appVerTag">v3.5.2</span>
+          <span class="brand-ver" id="appVerTag">v3.6.0-beta.3</span>
         </div>
       </div>
       <button class="side-toggle-btn" onclick="toggleSidebar()" title="收起侧栏">
@@ -845,7 +845,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
                 <div class="card-title">Apple Music 无损<span class="ver-tag" id="ver-am_native">v1.6.0</span></div>
                 <span class="badge off" id="ov-am-badge"><span class="dot"></span>检测中</span>
               </div>
-              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.5.2 双语逐字歌词</div>
+              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.6.0-beta.3 双语逐字歌词</div>
             </div>
             <div class="btn-row">
               <button class="btn primary sm" id="amPatchApplyBtn" onclick="applyAmNative(true)">应用补丁</button>
@@ -861,12 +861,19 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
             <div>
               <div class="bento-eyebrow">CARPLAY</div>
               <div class="card-head">
-                <div class="card-title">无线 CarPlay<span class="ver-tag" id="ver-carplay">v1.0.0</span></div>
+                <div class="card-title">CarPlay · 200.11<span class="ver-tag" id="ver-carplay">v1.1.0-beta.3</span></div>
                 <span class="badge off" id="ov-cp-badge"><span class="dot"></span>检测中</span>
               </div>
               <div class="card-desc" id="ov-cp-desc">原生应用栏「CarPlay」图标 · 底部 Dock / 宽屏布局 / Tesla 车标设置</div>
             </div>
             <div class="card-desc" id="cpChannels" aria-live="polite">正在读取 Wi-Fi 信道…</div>
+            <div style="display:grid;gap:10px;margin:12px 0">
+              <label><input type="checkbox" id="cpOpt_speed_hud" disabled onchange="saveCarplayOption(this)"> 全屏车速与 AP 状态</label>
+              <label><input type="checkbox" id="cpOpt_wired" disabled onchange="saveCarplayOption(this)"> USB 有线优先</label>
+              <label><input type="checkbox" id="cpOpt_media_card" disabled onchange="saveCarplayOption(this)"> 原车媒体卡片</label>
+              <label><input type="checkbox" id="cpOpt_hfp" disabled onchange="saveCarplayOption(this)"> 自动切换蓝牙通话麦克风</label>
+              <div class="card-desc">车速显示可即时切换。其余设置在下次启动 CarPlay 时生效。多台手机连接时建议关闭麦克风切换。</div>
+            </div>
             <div class="cpScale">
               <label for="cpDpiRange">显示密度</label> <b id="cpDpiVal">默认</b>
               <input id="cpDpiRange" style="width:100%;height:36px" type="range" min="80" max="180" value="132" oninput="onCpDpiInput(this.value)">
@@ -1971,11 +1978,18 @@ async function refreshStatus(manual = true) {
 
     // Wireless CarPlay
     const cp = d.carplay || {};
+    for (const key of ['speed_hud','wired','media_card','hfp']) {
+      const el=document.getElementById('cpOpt_'+key);
+      if (el && !el.dataset.saving && typeof cp[key] === 'boolean') {
+        el.checked=cp[key];
+        el.disabled=!!window.cpOptionSaving;
+      }
+    }
     const cpOn = !!cp.running;
     const labels={ready:'服务就绪',starting:'启动中',stopping:'停止中',stopped:'已停止',degraded:'未完全就绪',configuring:'配置中'};
     setBadge('ov-cp-badge',!!cp.ready,labels[cp.phase]||'状态未知');
     const cpDesc=document.getElementById('ov-cp-desc');
-    if(cpDesc)cpDesc.textContent='服务管理:runit | rootd PID:'+(cp.rootd_pid||'-')+' | QtCar 插件:'+(cp.injected?'已加载':'未加载')+' | 控制台密度:'+(cp.dpi?cp.dpi+' DPI':cp.dpiInvalid?'无效配置 (按默认 132)':cp.hasDpiFile?'默认 132 DPI':'跟随 CarPlay')+' | CarPlay 偏好:'+(cp.phoneDpi?cp.phoneDpi+' DPI':'—')+(cp.dpi>180||(!cp.hasDpiFile&&cp.phoneDpi>180)?'（下次启动按 180 应用）':'（保存后下次启动生效）');
+    if(cpDesc)cpDesc.textContent='服务管理:runit | rootd PID:'+(cp.rootd_pid||'-')+' | QtCar 插件:'+(cp.injected?'已映射，窗口状态待确认':'未映射')+' | 控制台密度:'+(cp.dpi?cp.dpi+' DPI':cp.dpiInvalid?'无效配置 (按默认 132)':cp.hasDpiFile?'默认 132 DPI':'跟随 CarPlay')+' | CarPlay 偏好:'+(cp.phoneDpi?cp.phoneDpi+' DPI':'—')+(cp.dpi>180||(!cp.hasDpiFile&&cp.phoneDpi>180)?'（下次启动按 180 应用）':'（保存后下次启动生效）');
     const radio=cp.channels||{};
     const radioLabel={wifiOff:'Wi-Fi 已关闭',apOff:'热点已关闭',recovering:'热点恢复中',same:'同信道',waiting:'异信道 · 等待原厂协调',different:'持续异信道',unknown:'数据不足'};
     document.getElementById('cpChannels').textContent='Wi-Fi '+(radio.sta||'—')+(radio.frequency?' ('+radio.frequency+' MHz)':'')+' · 热点 '+(radio.sap||'—')+' · '+(radioLabel[radio.state]||'数据不足');
@@ -2439,7 +2453,7 @@ function setAmWidthPreset(v) {
   if (wv) wv.textContent = v + ' px';
 }
 async function applyAmNative(restart) {
-  if (restart && !confirm('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.5.2 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
+  if (restart && !confirm('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.6.0-beta.3 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
   toast('正在应用 Apple Music 原生补丁...');
   const r = await api('/api/am_native/apply', { restart, cardWidth:Number(document.getElementById('amWidth').value) });
   logAction('Apple Music 原生补丁: ' + (r.ok ? '成功' : ('失败 ' + r.error)) + '\n' + (r.output || ''));
@@ -3143,9 +3157,30 @@ async function applyCarplayDpi(restart) {
   }
 }
 
+async function saveCarplayOption(el) {
+  const key=el.id.slice(6), enabled=el.checked;
+  window.cpOptionSaving=true;
+  el.dataset.saving='1';
+  const options=document.querySelectorAll('[id^="cpOpt_"]');
+  options.forEach(opt=>opt.disabled=true);
+  try {
+    const result=await api('/api/carplay/preference',{key,enabled});
+    if(!result.ok) throw new Error(result.error||'保存失败');
+    toast(result.live?'已更新车速显示设置':'已保存，下次启动 CarPlay 时生效');
+  } catch(e) {
+    el.checked=!enabled;
+    toast(e.message);
+  } finally {
+    delete el.dataset.saving;
+    window.cpOptionSaving=false;
+    options.forEach(opt=>opt.disabled=false);
+    setTimeout(refreshStatus,500);
+  }
+}
+
 async function carplayAction(action) {
   if(action==='start'&&!confirm('启动过程可能重载车机界面，请确认已停稳挂 P 挡。'))return;
-  toast(action === 'start' ? '正在启动无线 CarPlay...' : '正在停止无线 CarPlay...');
+  toast(action === 'start' ? '正在启动CarPlay...' : '正在停止CarPlay...');
   const r = await api('/api/carplay/' + action, {}).catch(e=>({ok:false,error:e.message}));
   logAction('carplay ' + action + ': ' + (r.ok ? 'OK' : r.error) + '\n' + (r.output || ''));
   toast(r.ok ? (action === 'start' ? 'CarPlay 已启动' : 'CarPlay 已停止') : ('操作失败: ' + (r.error || '')));

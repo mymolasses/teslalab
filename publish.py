@@ -74,6 +74,7 @@ def token():
     return dict(line.split('=',1) for line in credential.splitlines() if '=' in line)['password']
 
 def publish(tag, hashes):
+    beta='-beta.' in tag
     head=git('rev-parse','HEAD')
     check(not git('status','--porcelain'), 'Working tree has uncommitted changes')
     check(git('rev-parse',tag+'^{commit}')==head, 'Check out the release tag')
@@ -92,7 +93,7 @@ def publish(tag, hashes):
     existing=next((r for r in request('/releases?per_page=100') if r['tag_name']==tag),None)
     check(not existing or existing['draft'], 'Release already published')
     notes=Path('CHANGELOG.md').read_text().split('## '+tag[1:]+'\n',1)[1].split('\n## ',1)[0].strip()
-    draft=existing or request('/releases',dict(tag_name=tag,name='TeslaLab '+tag,body=notes,draft=True))
+    draft=existing or request('/releases',dict(tag_name=tag,name='TeslaLab '+tag,body=notes,draft=True,prerelease=beta))
     route='/releases/'+str(draft['id'])
     assets={a['name']:a for a in draft['assets']}
     check(assets.keys()<=hashes.keys(), 'Unexpected draft asset')
@@ -103,14 +104,14 @@ def publish(tag, hashes):
     remote=request(route)['assets']
     check(len(remote)==len(hashes) and {a['name']:a['digest'] for a in remote}==
           {k:'sha256:'+v for k,v in hashes.items()}, 'Remote package mismatch')
-    print(request(route,{'draft':False,'make_latest':'true'},'PATCH')['html_url'])
+    print(request(route,{'draft':False,'prerelease':beta,'make_latest':'false' if beta else 'true'},'PATCH')['html_url'])
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--publish',action='store_true',help='upload a tagged build and publish after digest verification')
     args=parser.parse_args()
     version=Path('VERSION').read_text().strip()
-    check(re.fullmatch(r'\d+\.\d+\.\d+',version),'Invalid release version')
+    check(re.fullmatch(r'\d+\.\d+\.\d+(?:-beta\.\d+)?',version),'Invalid release version')
     files=packages(version)
     print('PASS release assets',list(files),flush=True)
     if args.publish:
