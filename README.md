@@ -1,87 +1,160 @@
 # TeslaLab (`root-cockpit`)
 
-TeslaLab 车载控制台源码与部署包（当前版本 `3.3.3`，全程保持 `XPIN=1`，零只读根分区修改）。
+TeslaLab 车载控制台源码与部署包（当前版本 **`3.4.9`**，全程保持 `XPIN=1`，零只读根分区修改）。
 
-## 3.3.3 本地构建
+> **使用须知（必读）**
+>
+> - **固件兼容性**：本项目当前**仅在本人实车固件 `2026.26.200.11`（AMD MCU3 / `5.4.302-INFOZ`）上验证适配**。**其他任何固件版本（或 Intel MCU2）请勿直接套用二进制补丁或偏移**，必须先备份、比对自身原车二进制特征与偏移后再自行适配。
+> - **操作前提**：所有安装、升级、补丁挂载与服务重启操作均需在**车辆停稳并挂入 P 挡**后执行。
+> - **XPin 内核红线**：Tesla `5.4.302-INFOZ` 内核对 `open("/sys/kernel/security/xpin/exceptions")` 存在栈溢出 Panic Bug（`xpin_sb_collect_exceptions` / `dentry_path`）。本项目自 `3.4.7` 起已彻底移除所有对该伪文件的读取，统一改用 `/run/.xpin_registered`（`路径:inode`）本地内存盘记账，严禁在自行修改脚本时重新读取 `/sys/kernel/security/xpin/exceptions`。
+> - **轻量化双包结构**：自 `3.4.8` 起主发布包（`root-cockpit-deploy-<ver>.tar.gz`，约 **`11M`**）不再包含 `tailscale` / `tailscaled` 二进制，仅保留 `tailscale-kit/bin/*.sh` 管理脚本；独立固定组件包 `tailscale-kit-amd64-1.106.6.tar.gz`（`39M`）单独挂在 Release `tailscale-1.106.6`，控制台内支持检测未安装时一键下载部署。
+> - **隐私与安全**：本仓库不包含任何个人凭证、API Key、MFi 证书、Tailscale 密钥/状态文件、SSH 密钥或车辆位置信息。
 
-在仓库根目录运行 `sh release.sh`。需要 Python 3.12+、Go（支持竞态检测）、Node.js、Playwright 和 Chrome。产物在 dist。用 `shasum -a 256 -c PACKAGES.sha256` 在 dist 目录核对三个包。
+---
 
-| 文件名标识 | 使用场景 |
-|---|---|
-| lite | 包含管理脚本和默认配置，省略 tailscale 和 tailscaled。已在 /home/tesla/tailscale-kit/bin 安装这两个程序时更新脚本并保留程序及已有登录状态。未安装时跳过组件同步。 |
-| deploy | 含完整 Tailscale 套件，适合首次启用或修复不完整的安装。 |
-| tailscale-kit | 3.3.3 配套组件。空目录中先解压 lite，再解压同版本组件，合并得到完整部署树。组件本身没有主程序，不能单独当主包安装。 |
+## AI 一键适配提示词（可直接复制发给你的 AI）
 
-不要把轻量包覆盖解压到旧版完整目录，否则会留下旧套件。配置和登录状态保存在独立目录。升级前备份配置并在车辆停稳挂 P 挡后操作。三个增量包分别要求完整且未经修改的 3.1.1、3.2.3、3.2.5 基线。其他版本可用 `python3 delta.py --base 上一版的release.json`，暂不支持删除文件或轻量基线。
+如果你使用的是其他固件版本，或者想先评估是否要启用本项目中的某项功能，把下面整段复制发给你的 AI（配合你车机的只读 SSH 访问或导出的原车二进制/脚本）：
 
-当前服务入口为 deploy/root-cockpit.mjs，由 Supervisor 管理。修改语音、首页、CarPlay、下载队列及离线记录优先编辑 src/components 对应模块，构建时将内容写入 BEGIN / END 标记之间。其他页面代码维护在 src/ui/index.html。
+````text
+请参考 GitHub 仓库 https://github.com/mymolasses/teslalab 的最新代码与脚本，帮我为我的车机做安全适配分析。请严格按以下原则执行：
 
-继承 3.2.0 的语音恢复和 CarPlay 启停优化。修复投屏会话覆盖、异常帧增长、语音预热与待机连接失效问题。旧下载接口限制并发和排队，离线清理由音乐桥调度。恢复 DPI 设置并统一计数。实车仍需验证服务重启、网络切换、投屏重连、语音连续追问和 U 盘挂载，首次验证请备份音乐文件及配置。
+1. 【先只读分析，未经我确认不要写入】
+   - 先读取我车机的固件版本、MCU 架构（AMD/Intel）、内核版本、当前 XPIN 状态、当前已挂载/已修改的 bind-mount 列表与 runit 服务状态。
+   - 备份我即将修改的原车配置与 DataValue 基线到 /home/tesla/ 下（不要修改只读根分区）。
+
+2. 【逐项对照原车差异，而不是盲套偏移】
+   - 本仓库目前仅适配 2026.26.200.11（AMD MCU3）。
+   - 对每一项二进制补丁（deploy/scripts/patch_region_unlock.sh、patch_dashcam_limit.sh、patch_sr_enhance.sh、patch_am_native.sh、patch_grok_doubao.sh）和 LD_PRELOAD 钩子（src/hook/libteslahook.c），请先在我车机的原厂二进制上校验：目标符号、指令字节序列（orig hex）、code cave 空闲 padding（0xcc）和跳转相对偏移是否完全匹配。
+   - 如果我的车机原厂版本不一致，请重新反汇编定位对应符号与新偏移，并用 objdump 逐条核对后再给出 patch 方案。
+
+3. 【安全红线】
+   - 全程保持 XPIN=1，严禁读取 /sys/kernel/security/xpin/exceptions（部分 Tesla 内核 open 该伪文件会触发 xpin_sb_collect_exceptions 栈溢出 Kernel Panic），去重请使用本地 /run/.xpin_registered（路径:inode）。
+   - 所有涉及重启 QtCar / QtCarServer 的操作必须先确认车辆处于 P 挡。
+   - 不要覆盖我车机已有的 API Key、Tailscale 登录态、SSH 密钥、cockpit_cfg.json。
+
+4. 【输出给我审阅】
+   - 请按「可直接复用 / 需要重新适配偏移 / 建议跳过 / 存在风险」四类列出完整对照表。
+   - 经我确认后再按模块逐项写入、应用并做回读校验与回归检查。
+````
+
+---
+
+## 完整功能清单（分级总览）
+
+### 1. 控制台与运行架构
+- **1.1 车载 Web 控制台**（`src/ui/index.html`、`deploy/root-cockpit.mjs`）
+  - 融合 / 分栏双布局、日夜主题切换、高对比车载交互、Bento 总览卡片。
+  - 原生 `custom.cockpit` WebApp 零根分区挂载（bind-mount `web-apps` 与沙箱 `chromium-webapp-*.vars`）。
+  - 快捷终端、命令历史、系统与服务监控（全部 runit 服务 + 递归进程树 RSS 内存排序，自动过滤失效软链）。
+- **1.2 常驻守护与单项维护**（`cockpit-supervisor.sh`、`tl-service`）
+  - `runsvdir-cockpit` 常驻守护，免疫哨兵模式强杀，支持 `console` / `music` / `gemini` 独立状态查询、重载与热升级（自动备份与回滚）。
+  - `pkill` 安全字符类匹配，避免误杀外部 SSH 会话。
+- **1.3 XPin 安全白名单记账**（`deploy/scripts/xpin_register.sh`）
+  - 全程保持 `XPIN=1`，使用本地 `/run/.xpin_registered`（`路径:inode`）去重记账，彻底杜绝读取 `/sys/kernel/security/xpin/exceptions` 触发的 Kernel Panic。
+  - 同文件自动跳过不抢锁不切 `XPIN=0`；覆盖替换或重启后自动补注册。
+- **1.4 轻量化发布与一键部署**
+  - 主包 `root-cockpit-deploy-<ver>.tar.gz`（**`11M`**），不含 `tailscale` / `tailscaled` 二进制。
+  - 独立固定组件包 `tailscale-kit-amd64-1.106.6.tar.gz`（`39M`），按需下载复用。
+  - 安装脚本 `install-cockpit.sh` 自动双写同步 12 个运行脚本到 `/home/tesla/` 与 `/run/cockpit/scripts/`，并自动同步 `/run/gemini-proxy/gemini-proxy` 及补注册 XPin。
+
+### 2. FSD 与 APE 智驾管理
+- **2.1 APE / APEB 授权状态监控**（`/api/fsd/ape/status`）
+  - 实时读取主节点 `ape:8901` 与备节点 `ape-b:8901` 的生效等级、永久/覆盖配置、硬件版本、配置源、触发时间与到期时间。
+- **2.2 一键触发配置刷新**（`/api/fsd/ape/update`）
+  - 唤醒 AP 并向 APE / APEB 发送 `/settings/update` 拉取最新配置，内置两次确认防误触弹窗。
+- **2.3 屏蔽 FSD / APE 同步开关**（`/api/fsd/ape/sync`）
+  - 一键停止/恢复 `service-shell` 与 `odin-engine` 服务（`sv stop/start`），实时展示徽章（`同步运行中` / `部分屏蔽` / `同步已屏蔽`）与两个服务的各自运行状态。
+- **2.4 FSD / Feature 批量配置管理**（`apply_feature_norestart.sh`）
+  - 置顶核心 DataValue 实时状态与全部 85 项下发选项浏览、免重启 DB+DV 一键应用、DB 备份还原。
+
+### 3. 召唤与地区解锁补丁（`patch_region_unlock.sh` · `14/14`）
+- **3.1 智能召唤距离与范围解锁**
+  - `SmartSummonLeashTravel` 与 `SmartSummonLeashProximity` 提升至 `1000.0f`（`libQtCarGUI.so.1.0.0`）。
+  - 跳过 CAN `byte[5] bit 2`（VCSEC 蓝牙测距），强制 `VAPI_deviceInSummonRange = true`（`libQtCarVAPI.so.1.0.0 @ 0x00ce68f3`）。
+- **3.2 国行坐标偏移修正（`5.0m` 双入口方向偏移）**
+  - 跳过 `CarAPIUtils::getEstimatedWGSLoc()` 二次火星坐标偏移（`QtCarServer @ 0x009a29cb`）。
+  - 通过共享纯寄存器子函数 `tl_offset10m`（纯 `.text` `0xcc` padding 接力，零改 ELF header / 文件大小），同时覆盖 `RemoteSummon::deviceLocationUpdated` 与 `RemoteSummon::command` 双入口：按手机相对车机方向将下发给 AP 的手机坐标钳制在车机周围 **`5.0m`**（`accuracy=3.0m`），`CAPI_summonGoalLocation` 保持原厂以便正常指定目标点。
+- **3.3 Wi-Fi 与远程哨兵/摄像头解锁**
+  - `webrtc-comms` 跳过只认蜂窝网卡限制（`0x008ed180`），放行纯 Wi-Fi 召唤视频流（iptables `WEBCAM` 规则调整）。
+  - `QtCarServer` 解锁 `hasWebcamLocale` 与 `hasMobileDashcamViewer`。
+  - `libQtCarGUI.so.1.0.0` 合入 Wi-Fi / SAP 共存补丁（`0x02ad17a2`）。
+- **3.4 座椅 UI 与稳定性补丁**
+  - `ForceSeatUI_GUI`（35 sites）/ `ForceSeatUI_VAPI`（3 sites）与 `SeatKeepPanel1/2`。
+  - `libQtCarUtils.so.1.0.0` `ConfigNoRestart`（`0x47cfa7`）防止配置变更触发自动重启 `QtCar`。
+
+### 4. `LD_PRELOAD` 热开关与视觉增强
+- **4.1 `libteslahook.so` 符号劫持库**（`src/hook/libteslahook.c`，33 个导出符号，免重启热开关）
+  - 地区解锁与基础特性独立开关。
+  - **挡内应用 / 剧场全屏**（`fullscreen_in_gear`，1 符号，默认关闭）。
+  - **FSD 驻车启动与完整能力放开**（`fsd_full`，9 符号，默认关闭）。
+  - **全量摄像头能力放开**（`camera_full`，10 符号，默认关闭）。
+- **4.2 SR 视觉增强独立开关**（`deploy/scripts/patch_sr_enhance.sh`）
+  - 独立零 Python 脚本，双 SHA-256 校验、P 挡保护、`XPIN=1` 维持，在控制台「SO 与 Preload」页面单独启停。
+
+### 5. 工程工具箱（`deploy/scripts/toolbox_ops.sh` · `/api/toolbox`）
+- **5.1 OTA 三层拦截与管理**
+  - 防火墙层拦截固件更新与 `gadget-updater` 地图更新；
+  - 服务层非刷写态停用更新器并可准确还原；
+  - 驻车 P 档安全清包（一键删除已下载未安装的固件/地图 OTA 包）；
+  - 主动触发最新更新检查（`zen-updater` 握手刷新）。
+- **5.2 工程 / 服务 / 工厂模式统一开关**
+  - 封装 `GUI_developerMode`、`GUI_serviceMode`、`GUI_serviceModePlus`、`GUI_factoryMode`、`GUI_factoryModeLimitOverride`、Debug Tools 菜单、DAS 智驾视觉层、Chromium 日志开关。
+  - 支持开机自启动维持（`reconcile`）与一键安全退出恢复原厂态。
+- **5.3 全域 DataValue 探针与双通道读写**
+  - 解除 `GUI_*` 白名单限制，支持搜索/盯盘收藏/读写 `FEATURE_*`、`VAPI_*`、`BMS_*`、`HVAC_*`、`DAS_*`、`MEDIA_*` 等任意信号（同步走 `sdv` 与按前缀路由的 `set-local-dv`）。
+- **5.4 副驾行车娱乐 / 播放模式**
+  - 独立 6 键 DataValue 开关，免改二进制切换。
+- **5.5 原生 D-Bus 弹窗与全屏截屏**
+  - 兼容 2025/2026 固件 2 参/3 参签名的原车左下角原生 Toast 弹窗。
+  - 工具箱内置全屏截屏与预览保存，方便排查 UI/Bug。
+
+### 6. CarPlay 深度定制（`deploy/allplay/`）
+- **6.1 布局与分辨率**
+  - 底部 Dock 布局（`viewAreaStatusBarEdge=1`），左右满屏 `1188×1000` / 上下分屏切换，自定义 Display DPI（80–180，默认 `132`）。
+- **6.2 隐藏工具栏与原生车标入口**
+  - 支持隐藏全屏/设置按钮，保留右侧空白隐形设置入口与左侧全屏/收起操作，App 列表提供原生 Tesla 车标进设置页。
+- **6.3 媒体兼容与 Wi-Fi 信道观测**
+  - 修复与原生音乐播放互斥、音质角标残留与 iAP2 封面/元数据传输；控制台实时展示原厂报告的 Wi-Fi 与热点信道（`[wifi-channels]`）。
+
+### 7. Apple Music 无损音频与原生 UI（`deploy/am-lossless/`、`patch_am_native.sh`）
+- **7.1 无损音频桥接与 WASM 解码**（`am-lossless-bridge.mjs`）
+  - FLAC / EC3 解码与播放桥接、离线下载队列管理、USB 曲库支持。
+- **7.2 原生 UI 注入**
+  - 双语逐字歌词（`yrc`）、音质徽章、顶栏导航补丁与播放停止守卫。
+
+### 8. AI 语音代理（`gemini-proxy/` · Grok / Gemini）
+- **8.1 语音控车与导航**
+  - 兼容多模型配置（`thinkingConfig` 前缀匹配），支持自然语言车控与「下个路口 / 第 N 个路口转向」等动态路口指令。
+- **8.2 双唤醒协调与字幕诊断**（`3.4.4`+）
+  - 拆分唤醒会话（`10s`）与麦克风会话（`90s`）超时；owner-scoped 播放保护防止旧轮次误清。
+  - `vehicle()` 前置检测通话/休眠状态与 PipeWire 麦占用；`pw-record` `6s` 看门狗与阶梯重连退避（`3/5/10/20/30/60s`）。
+  - 原生字幕时序与 `caption_offset_ms`（`±500ms` 钳位）及运行诊断指标（`first_ms`、`cue_late_ms`、`rss_kb`、`fds` 等）。
+  - *已知问题：`Hey Grok` 离线唤醒加载 `libSnsrJNI.so` 时缺 `snd_pcm_hw_params_any` 符号（主语音 `gemini-4-live` 正常）。*
+
+### 9. AMD 硬件 H.264 WebRTC 远程控屏（`remote-screen-rtc/`）
+- 纯 Go + `pion/webrtc/v4`，通过 `vaapipostproc` + `vaapih264enc` 硬件编码推流，DataChannel 回注 `/dev/input/event2` 触摸。
+- 3 档画质（`fast 1280×800` / `balanced 1440×900` / `native 1920×1200` @ 30fps），支持 cgroup 内存封顶、OOM 保护、残余内存熔断与断开即停。
+
+### 10. 行车记录仪、抓包与网络工具
+- **10.1 行车记录仪时长解锁**（`patch_dashcam_limit.sh`）：解除默认 24 小时循环录制限制。
+- **10.2 抓包与诊断**（`cap_run.sh`）：内置抓包启动与管理。
+- **10.3 Tailscale 与内置 SSH（按需下载）**（`tailscale-kit/`）
+  - userspace 模式 `tailscaled` + SOCKS5/HTTP 代理 + 独立 `sshd`（默认 `2222` 端口），二维码登录与节点状态面板。
+  - 未安装二进制时在 TeslaLab 控制台点击「下载安装 Tailscale」自动拉取 `tailscale-kit-amd64-1.106.6.tar.gz`、校验 SHA-256、记账注册 XPin 并自动启动。
+
+---
 
 ## 目录结构
 
-- `src/hook/` — `libteslahook.c` 及构建脚本 `build_teslahook.py`（12 项 `LD_PRELOAD` 逐符号独立热开关）
-- `src/ui/index.html` — 控制台前端源码（融合 / 分栏双布局、日夜主题切换、高对比车载交互、Bento 总览卡片）
-- `remote-screen-rtc/` — AMD 硬件 H.264 30fps WebRTC 远程控屏服务端源码（纯 Go + `pion/webrtc/v4`，通过 `vaapipostproc` + `vaapih264enc` 零泄漏零 CPU 转换推流，DataChannel 直接回注 `/dev/input/event2` 触摸事件）
-- `gemini-proxy/` — Grok + Gemini AI 语音控车与导航代理（含自然语言路口转向 / 多路口数字变量解析与工具调用）
-- `deploy/` — 完整车机部署目录：
-  - `root-cockpit.mjs` / `index.html` / `cockpit-supervisor.sh` / `restore-all.sh`
-  - `bin/remote-screen-rtc` — 静态编译的 Linux amd64 WebRTC 远程控屏二进制
-  - `allplay/` — CarPlay 定制运行集（底部 Dock、左右满屏 `1188×1000` / 上下分屏切换、隐藏工具栏开关、全局 Tesla OEM 图标进设置、媒体互斥与封面/角标修复）
-  - `am-lossless/` — Apple Music 无损音频桥接与原生 UI 补丁
-  - `tailscale-kit/` — 免根分区修改的 Tailscale（userspace 模式）与内置 SSHD 工具套件
-  - `gemini-proxy/` — 编译后的 `gemini-proxy` 与 `libunbuf.so`
-  - `lib/libteslahook.so` — 预编译 Hook 库
-  - `scripts/` — 各项特性与服务管理脚本
+- `src/hook/` — `libteslahook.c` 及构建脚本 `build_teslahook.py`（33 个导出符号）
+- `src/ui/index.html` — 控制台前端源码（同步至 `deploy/index.html`）
+- `src/components/` — 模块化组件源码（语音生命周期、首页、CarPlay 等）
+- `remote-screen-rtc/` — AMD 硬件 H.264 30fps WebRTC 远程控屏服务端源码
+- `gemini-proxy/` — Grok + Gemini AI 语音代理源码（Go）
+- `deploy/` — 车机部署树（`root-cockpit.mjs`、`cockpit-supervisor.sh`、`install-cockpit.sh`、`tl-service`、`scripts/`、`allplay/`、`am-lossless/`、`tailscale-kit/`、`gemini-proxy/`、`bin/`、`lib/`）
 
-## 核心功能
-
-- **CarPlay 深度定制**
-  - 底部 Dock 布局（`viewAreaStatusBarEdge=1`），全屏/收窄（26%）与设置按钮（74%）嵌入 Dock 空白区（`±64px` 命中区）。
-  - 保留「分屏左右布局 / 上下布局」开关与自定义 Display DPI（80–180，默认 `132`）；左右分屏采用 `1188×1000`（可见 `1180×992`）紧凑宽屏 viewArea，触发 iPhone 左地图 + 右双卡 Dashboard 且右侧窗口满高零黑边。
-  - 高级功能新增「隐藏全屏/设置按钮」开关（持久化至 `_ALLPLAY_HIDE_TOOLBAR_V1`），隐藏后仍保留 74% 空白区隐形入口，并在 CarPlay App 列表全局提供原生 **Tesla** 车标一键打开 CarPlay 设置页。
-  - 修复与原生音乐播放互斥、音质角标残留与 iAP2 封面/元数据传输。
-- **AMD 硬件 H.264 30fps WebRTC 远程控屏**
-  - 替代传统 VNC，通过 SSH 双端口转发（`18890` HTTP / `18891` ICE-TCP）在浏览器中直接观看与触控车机屏幕。
-  - 内置 3 档画质预设（`fast 1280×800` / `balanced 1440×900` / `native 1920×1200` @ 30fps），带 cgroup 内存封顶、OOM 分级保护（`oom_score_adj=+900`）、`1200MB` 剩余内存熔断、单实例互斥与断开即停采集。
-  - 集成于 TeslaLab「SSH 与 VPN」卡片一键启停。
-- **FSD / APE 授权管理与二次确认**
-  - 实时读取 `ape` / `ape-b` 节点状态、生效授权类型、触发时间与到期时间；一键触发云端刷新内置两次确认防误触弹窗。
-- **Grok + Gemini AI 语音控车**
-  - 支持车控指令集合与「下个路口左转/右转」「前面第 N 个路口转向」等动态路口导航指令。
-- **系统与服务监控 + 稳定性加固**
-  - 实时展示全部 runit 服务及递归进程树 RSS 内存占用（默认从大到小排序，自动过滤失效软链）。
-  - 网络观测与升级注意事项见下文。
-- **Tailscale 内置套件**
-  - 完整包集成 `tailscale` / `tailscaled`（userspace 网络 + SOCKS5/HTTP 代理）及独立 `sshd` 启动脚本，所有密钥与状态均保存在车机本地运行目录，仓库不包含任何隐私凭证。
-
-## 隐私与安全说明
-
-本仓库不包含任何个人凭证、API Key、MFi 证书、Tailscale 密钥/状态文件、SSH 密钥或车辆标识信息。所有运行时敏感文件（如 `voice_config.json`、`config.env`、`authorized_keys`、`tailscaled.state`、`phone-state/`、`identity/`）均已加入 `.gitignore`。
-
-## 更新日志
-
-详见 [CHANGELOG.md](./CHANGELOG.md)。
-
-## 3.2.1 Wi-Fi 对照测试
-
-保留 3.2.0 的 AllPlay 和原厂信道处理。TeslaLab 不再代理 hostapd-bridge，不执行网络服务重启或 Wi-Fi 开关操作。Supervisor 启动时只尝试一次普通卸载，限 /usr/bin/hostapd-bridge 与 /run/hostapd-bridge 同一文件且 SHA256 匹配 3.1.1 / 3.2.0 旧脚本。不会删除文件或强制卸载。
-
-停车后升级。先查看 /run/cockpit/wifi-events.log 中 migration 字段。no-overlay 和 legacy-removed 表示未检测到对应文件挂载或已卸载旧挂载。legacy-busy、overlay-remains、unknown 和 foreign-or-unknown 需进一步核实，不能认定已恢复原厂路径。运行时日志重启会丢失，复现后先保存。
-
-每轮约 3 秒采样，状态变化时记录 UTC 时间、接口运行状态和载波、AllPlay 唤醒标记是否在 30 秒内。优先识别 eth0 上 VLAN 21 和 22，无法识别时尝试 wlan0 和 ap0。missing 只说明找不到该接口。载波不代表 Wi-Fi 开关、关联成功或能上网。短暂断连可能漏采。单份日志约 64 KiB，保留一份轮转备份。
-
-测试时保持路由器设置不变，分别观察冷启动、车辆休眠后唤醒、手机离开和重连。记录目标 Wi-Fi 热点连接状态、Wi-Fi 开关和 CarPlay 是否可用，并与 /tmp/allplay-tesla/rootd.log、/var/log/qtcar-connman/current 的同期记录对照。
-
-## 3.2.2 信道观测与启动顺序
-
-首页打开无线 CarPlay 卡片，查看原厂报告的 Wi-Fi 信道、频率和热点信道。后台启动 3 秒后首次采样，按采样开始时间每 12 秒调度，使用单调时钟且不并发，超过 24 秒未更新显示数据不足。同一对信道连续不一致满 30 秒才标注持续异信道。异信道本身无法证明冲突。信道或状态变化进入 /run/cockpit/cockpit.log，搜索 [wifi-channels]，不记录网络名称、地址或密码。日志会随服务重启清空。
-
-运行 start_allplay.sh 时，如果 Wi-Fi 开启、热点关闭且车机报告 Wi-Fi 信道为 0，则最多等待三轮，每轮 1 秒，另计指令读取时间。读取失败直接继续。AllPlay 自身运行期间的唤醒恢复不经过此脚本。原厂保留信道决策权，未增加切信道、断开、重启或路由器修改指令。
-
-## 3.3.3 单项维护
-
-在车机上使用已安装目录内的命令。以下操作分别查询、重载和升级，每次只选择一个组件。可选名称为 console、music、gemini。升级参数指向同系列已验证且独立解包的 deploy 绝对路径。升级只更新应用本身，音乐网页和 Qt 插件随整包更新。
+## 单项维护命令
 
 ```sh
 cd /home/tesla/root-cockpit
@@ -90,6 +163,8 @@ sh tl-service reload music
 sh tl-service upgrade gemini /absolute/path/to/new/deploy
 ```
 
-重载和升级要求驻车。音乐桥有下载时停止维护操作。关闭的语音代理可以更新文件，保持关闭。更新前会将原文件保存至 /home/tesla/tl-backup-组件名-时间-PID，启动后检查版本与进程。失败时尝试恢复备份。release.json 的 components 在混合版本安装中标识各应用版本。
+（重载与升级要求驻车 P 挡，更新前自动备份至 `/home/tesla/tl-backup-组件名-时间-PID`，失败自动尝试回滚。）
 
-3.3.2 运行中的父进程可直接使用上述管理入口。新版父脚本启动后按应用分别循环检查子进程。在线升级不终止旧父进程，也不会重复启动一套保活进程。单项重载不执行全局安装脚本。
+## 更新日志
+
+详见 [CHANGELOG.md](./CHANGELOG.md)。
