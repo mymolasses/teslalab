@@ -2,14 +2,14 @@
 
 TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用、查看车辆配置和排查连接问题。
 
-**[下载 v3.5.0](https://github.com/mymolasses/teslalab/releases/tag/v3.5.0)** · [项目须知](#项目须知) · [功能概况](#功能概况) · [界面预览](#界面预览) · [AI 提示词](#ai-提示词) · [FSD 降级处理](#fsd-配置下发与降级排查) · [无线网络排查](#无线网络排查) · [功能清单](#功能清单) · [构建与发布](#构建与发布) · [更新日志](./CHANGELOG.md) · [友情链接](#友情链接与致谢)
+**[下载 v3.5.2](https://github.com/mymolasses/teslalab/releases/tag/v3.5.2)** · [项目须知](#项目须知) · [功能概况](#功能概况) · [界面预览](#界面预览) · [AI 提示词](#ai-提示词) · [FSD 降级处理](#fsd-配置下发与降级排查) · [无线网络排查](#无线网络排查) · [功能清单](#功能清单) · [构建与发布](#构建与发布) · [更新日志](./CHANGELOG.md) · [友情链接](#友情链接与致谢)
 
 ## 项目须知
 
 **已购买 FSD，但入口消失或 APE 从 `self-driving` 变为 `enhanced`？** [查看 FSD 降级处理说明 →](#fsd-配置下发与降级排查)
 
 > [!CAUTION]
-> **先核对固件，停稳并挂入 P 挡后再操作。** 项目适配基线为 **AMD MCU3 · 固件 `2026.26.200.11` · 内核 `5.4.302-INFOZ`**。其他固件、Intel MCU2 或 OTA 更新后的车机，请先重新核对兼容性，切勿直接套用原有补丁或偏移。v3.5.0 已完成本地回归，尚未完成该版本的实车路测。
+> **先核对固件，停稳并挂入 P 挡后再操作。** 项目适配基线为 **AMD MCU3 · 固件 `2026.26.200.11` · 内核 `5.4.302-INFOZ`**。其他固件、Intel MCU2 或 OTA 更新后的车机，请先重新核对兼容性，切勿直接套用原有补丁或偏移。v3.5.2 已完成本地回归（含 `libasound` 预加载、完整固件清理、原生弹窗样式、Apple Music 解除静音与凭据脱敏）。
 
 - **安装前**记录原版本和已启用模块，保存原始配置、旧安装包和回滚步骤。服务重载可能中断界面、音频或远程连接，请预留本地恢复方式。
 - **升级后**点击首页版本号，核对前端、后端和构建编号。先确认原生功能正常，再逐项验证新增功能。
@@ -30,7 +30,7 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 
 ### 界面预览
 
-以下截图来自 TeslaLab v3.5.0 实际控制台页面，使用模拟数据展示不同状态。点击图片可查看原图。
+以下截图来自 TeslaLab v3.5.0 实际控制台页面，使用模拟数据展示不同状态（v3.5.2 控制台主布局一致，提示弹窗已统一为原厂风格）。点击图片可查看原图。
 
 | 日间模式 | 夜间模式 |
 | :---: | :---: |
@@ -106,11 +106,11 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 
 | 使用场景 | 下载 | 包含内容 |
 | --- | --- | --- |
-| 日常升级或已安装 Tailscale | [轻量版 · 约 11 MB](https://github.com/mymolasses/teslalab/releases/download/v3.5.0/root-cockpit-deploy-3.5.0.tar.gz) | 主程序和管理脚本，支持按需下载组件 |
-| 离线安装并使用 Tailscale | [完整版 · 约 50 MB](https://github.com/mymolasses/teslalab/releases/download/v3.5.0/root-cockpit-full-3.5.0.tar.gz) | 轻量版全部内容及两个 Tailscale 程序 |
-| 已装 3.5.0 轻量版，想离线补装 | [Tailscale 独立包 · 约 39 MB](https://github.com/mymolasses/teslalab/releases/download/v3.5.0/root-cockpit-tailscale-kit-3.5.0.tar.gz) | 仅用于补装，不能单独安装 TeslaLab |
+| 日常升级或已安装 Tailscale | [轻量版 · 约 11 MB](https://github.com/mymolasses/teslalab/releases/download/v3.5.2/root-cockpit-deploy-3.5.2.tar.gz) | 主程序和管理脚本，支持按需下载组件 |
+| 离线安装并使用 Tailscale | [完整版 · 约 50 MB](https://github.com/mymolasses/teslalab/releases/download/v3.5.2/root-cockpit-full-3.5.2.tar.gz) | 轻量版全部内容及两个 Tailscale 程序 |
+| 已装 3.5.2 轻量版，想离线补装 | [Tailscale 独立包 · 约 39 MB](https://github.com/mymolasses/teslalab/releases/download/v3.5.2/root-cockpit-tailscale-kit-3.5.2.tar.gz) | 仅用于补装，不能单独安装 TeslaLab |
 
-主程序二选一。下载后请核对 [SHA256 清单](https://github.com/mymolasses/teslalab/releases/download/v3.5.0/PACKAGES.sha256)。[离线补装步骤](#离线补装-tailscale)
+主程序二选一。下载后请核对 [SHA256 清单](https://github.com/mymolasses/teslalab/releases/download/v3.5.2/PACKAGES.sha256)。[离线补装步骤](#离线补装-tailscale)
 
 ## FSD 配置下发与降级排查
 
@@ -129,15 +129,11 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 
 #### FSD 与 APE 详情
 
-以下截图来自 TeslaLab v3.5.0，使用模拟数据。请对照左右两张卡片的 **生效状态（Effective）**。日夜模式只影响外观。
+以下截图使用模拟数据，点击图片可查看原图。请对照左右两张卡片的 **生效状态（Effective）**；日夜模式只影响外观。
 
-**融合版 · 日间**　主节点 APE 和备节点 APEB 均显示绿色 `self-driving`。
-
-![融合版日间 FSD 与 APE 详情，主备节点均显示 self-driving](./docs/screenshots/ape-hybrid-day.png)
-
-**分栏版 · 夜间**　两个节点均显示黄色 `enhanced`。
-
-![分栏版夜间 FSD 与 APE 详情，主备节点均显示 enhanced](./docs/screenshots/ape-split-night.png)
+| 正常 · 主备均为 `self-driving`（融合版 · 日间） | 降级 · 主备均为 `enhanced`（分栏版 · 夜间） |
+| :---: | :---: |
+| [![融合版日间 FSD 与 APE 详情，主备节点均显示 self-driving](./docs/screenshots/ape-hybrid-day.png)](./docs/screenshots/ape-hybrid-day.png) | [![分栏版夜间 FSD 与 APE 详情，主备节点均显示 enhanced](./docs/screenshots/ape-split-night.png)](./docs/screenshots/ape-split-night.png) |
 
 ### 第二步　按当前状态处理
 
@@ -322,7 +318,7 @@ Wi-Fi 149 (5745 MHz) · 热点 149 · 同信道
   - 拆分唤醒会话（`10s`）与麦克风会话（`90s`）超时；owner-scoped 播放保护防止旧轮次误清。
   - `vehicle()` 前置检测通话/休眠状态与 PipeWire 麦占用；`pw-record` `6s` 看门狗与阶梯重连退避（`3/5/10/20/30/60s`）。
   - 原生字幕时序与 `caption_offset_ms`（`±500ms` 钳位）及运行诊断指标（`first_ms`、`cue_late_ms`、`rss_kb`、`fds` 等）。
-  - *已知问题：`Hey Grok` 离线唤醒加载 `libSnsrJNI.so` 时缺 `snd_pcm_hw_params_any` 符号（主语音 `gemini-4-live` 正常）。*
+  - *`3.5.1` 已修复：`Hey Grok` 加载 `libSnsrJNI.so` 前先以 `RTLD_GLOBAL` 预加载 `/usr/lib/libasound.so.2`，解决 `undefined symbol: snd_pcm_hw_params_any`。*
 
 ### 9. AMD 硬件 H.264 WebRTC 远程控屏（`remote-screen-rtc/`）
 - 纯 Go + `pion/webrtc/v4`，通过 `vaapipostproc` + `vaapih264enc` 硬件编码推流，DataChannel 回注 `/dev/input/event2` 触摸。
@@ -339,10 +335,10 @@ Wi-Fi 149 (5745 MHz) · 热点 149 · 同信道
 
 ## 离线补装 Tailscale
 
-离线补装时，将独立包放到有足够剩余空间的持久存储，并使用 3.5.0 已安装的管理脚本。不要把组件包直接解压覆盖主程序的发布清单。
+离线补装时，将独立包放到有足够剩余空间的持久存储，并使用 3.5.2 已安装的管理脚本。不要把组件包直接解压覆盖主程序的发布清单。
 
 ```sh
-sh /home/tesla/tailscale-kit/bin/install-kit.sh --offline /home/tesla/root-cockpit-tailscale-kit-3.5.0.tar.gz
+sh /home/tesla/tailscale-kit/bin/install-kit.sh --offline /home/tesla/root-cockpit-tailscale-kit-3.5.2.tar.gz
 ```
 
 补装会启动服务。首次登录需授权，SSH 仅在已配置公钥时启动。状态、密钥和已有配置保留。网络下载源继续复用固定版本 1.106.6，在线与离线使用同一份程序哈希清单。
