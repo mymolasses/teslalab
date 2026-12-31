@@ -1,5 +1,9 @@
 # 更新日志 (Changelog)
 
+## 3.5.2
+
+- 隐私与凭据脱敏：清空公开代码中 `apple-lossless-ui.js` 与 `am-lossless-bridge.mjs` 预填的 `wrapperToken` 默认值，并移除私有域名节点预设，改由用户自行配置或通过环境变量/私有部署脚本注入。
+
 ## 3.5.1
 
 - 修复 Hey Grok 唤醒器加载失败：在加载 `/usr/lib/libSnsrJNI.so` 前先以 `RTLD_GLOBAL` 预加载 `/usr/lib/libasound.so.2`，解决 `undefined symbol: snd_pcm_hw_params_any`。

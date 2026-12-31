@@ -7,7 +7,7 @@
   "use strict";
   if (window.__AM_LOSSLESS_UI_LOADED__) return;
   window.__AM_LOSSLESS_UI_LOADED__ = true;
-  window.__TESLALAB_MEDIA_VERSION__ = "tl-3.5.1";
+  window.__TESLALAB_MEDIA_VERSION__ = "tl-3.5.2";
 
   // 修复国行车机 Spotify API 请求携带 country=CN 导致首页 /views/personalized-recommendations 报 400
   (function patchSpotifyCountry() {
@@ -93,7 +93,6 @@
 
   var WRAPPER_PRESETS = [
     { id: "wol", label: "wm.wol.moe (多区)", url: "https://wm.wol.moe" },
-    { id: "littlepond", label: "wrapper.example.invalid", url: "https://wrapper.example.invalid" },
     { id: "custom", label: "自定义", url: "" },
   ];
 
@@ -153,8 +152,6 @@
       if (!raw) return Object.assign({}, DEFAULT_SETTINGS);
       var parsed = Object.assign({}, DEFAULT_SETTINGS, JSON.parse(raw));
       parsed.preferDolby = false;
-      var isPresetNode = parsed.wrapperUrl === "https://wm.wol.moe" || parsed.wrapperUrl === "https://wrapper.example.invalid";
-      if (!parsed.wrapperToken && isPresetNode) parsed.wrapperToken = DEFAULT_SETTINGS.wrapperToken;
       if (!parsed.wrapperRegion) parsed.wrapperRegion = DEFAULT_SETTINGS.wrapperRegion;
       return parsed;
     } catch (_e) {
@@ -1137,7 +1134,7 @@
     if (!wasmPlayerPromise) {
       wasmPlayerPromise = new Promise(function (resolve, reject) {
         var sc = document.createElement("script");
-        sc.src = "/_am_wasm/am-wasm-player.js?v=tl-3.5.1";
+        sc.src = "/_am_wasm/am-wasm-player.js?v=tl-3.5.2";
         sc.onload = function () {
           if (window.AmWasmPlayer) resolve(window.AmWasmPlayer);
           else reject(new Error("AmWasmPlayer 未加载"));
@@ -3435,7 +3432,7 @@
     guardedStop.__tlGuard = true;
     try {
       mk.stop = guardedStop;
-      if (mk.stop === guardedStop) console.info("[AM_LOSSLESS] QUEUE_STOP_GUARD tl-3.5.1");
+      if (mk.stop === guardedStop) console.info("[AM_LOSSLESS] QUEUE_STOP_GUARD tl-3.5.2");
     } catch (e) { console.warn("[AM_LOSSLESS] QUEUE_STOP_GUARD unavailable"); }
   }
 
@@ -4146,7 +4143,7 @@
   function pingAllWrappers() {
     if (state.wrapperTesting) return;
     state.wrapperTesting = true;
-    var urls = ["https://wm.wol.moe", "https://wrapper.example.invalid"];
+    var urls = ["https://wm.wol.moe"];
     var cur = String(state.settings.wrapperUrl || "").trim().replace(/\/+$/, "");
     if (cur && urls.indexOf(cur) === -1) urls.push(cur);
     if (state.panelOpen && state.activeSection === "wrapper") renderPanel();
@@ -5200,9 +5197,8 @@
         "</div>";
 
       var pingRows =
-        row("wm.wol.moe", "https://wm.wol.moe", pingBadge("https://wm.wol.moe")) +
-        row("wrapper.example.invalid", "https://wrapper.example.invalid", pingBadge("https://wrapper.example.invalid"));
-      if (curUrlClean && curUrlClean !== "https://wm.wol.moe" && curUrlClean !== "https://wrapper.example.invalid") {
+        row("wm.wol.moe", "https://wm.wol.moe", pingBadge("https://wm.wol.moe"));
+      if (curUrlClean && curUrlClean !== "https://wm.wol.moe") {
         pingRows += row("当前私有节点", esc(curUrlClean), pingBadge(curUrlClean));
       }
       var pingCards = group(pingRows);
