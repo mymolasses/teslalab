@@ -32,6 +32,7 @@ EXEC_PORT="18889"
 mkdir -p "${RUN_DIR}/scripts" "${MERGED_DIR}"
 chmod 0755 "${RUN_DIR}" "${RUN_DIR}/scripts" "${MERGED_DIR}"
 echo $$ > "${RUN_DIR}/supervisor.pid"
+echo $$ > "${RUN_DIR}/network-owner.pid"
 
 # 同步运行文件到 /run/cockpit
 # Stage voice files atomically. Execution is governed by the existing system policy.

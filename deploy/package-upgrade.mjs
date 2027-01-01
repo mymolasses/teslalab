@@ -3,10 +3,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import https from 'node:https';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createGunzip } from 'node:zlib';
 import { promisify } from 'node:util';
-import { switchPackage } from './package-transaction.mjs';
+import { switchPackage, recoverPackageTransaction, writeUpgradeState, syncDirectory, journalName } from './package-transaction.mjs';
 
 const exec = promisify(execFile);
 const base = '/home/tesla/root-cockpit';
@@ -109,8 +109,16 @@ export async function unpackPackage(compressed, candidate, version) {
   return manifest;
 }
 
-// Carry forward files added by the owner, including configuration. Never consume a
-// locally edited release-managed file in the new tree without an explicit merge.
+async function copyOwnerFile(source, target) {
+  const metadata = await fs.lstat(source);
+  if (!metadata.isFile()) throw Error('本地配置必须是普通文件 ' + path.basename(source));
+  await fs.copyFile(source, target, 1);
+  await fs.chown(target, metadata.uid, metadata.gid);
+  await fs.chmod(target, metadata.mode & 0o777);
+}
+
+// Keep the canonical override separate from release-managed defaults. Preserve a
+// prior override under an unused name if both legacy variants are present.
 export async function preserveLocalFiles(directory, candidate, manifest, relative = '') {
   for (const item of await fs.readdir(path.join(directory, relative), { withFileTypes: true })) {
     const name = path.join(relative, item.name);
@@ -127,32 +135,41 @@ export async function preserveLocalFiles(directory, candidate, manifest, relativ
       await preserveLocalFiles(directory, candidate, manifest, name);
     } else if (Object.hasOwn(manifest.files, name)) {
       if (!item.isFile() || digest(await fs.readFile(source)) !== manifest.files[name]) {
-        if (name === 'fc_payload.json' && item.isFile()) {
-          // Keep user-edited FC payload alongside the new release rather than blocking the whole upgrade.
-          const metadata = await fs.stat(source);
-          await fs.copyFile(source, target + '.local', 1);
-          await fs.chown(target + '.local', metadata.uid, metadata.gid);
-          await fs.chmod(target + '.local', metadata.mode & 0o777);
-          continue;
-        }
+        if (name === 'fc_payload.json' && item.isFile()) continue;
         throw Error('检测到本地修改，请先备份或还原该文件后再升级: ' + name);
       }
     } else {
       await fs.mkdir(path.dirname(target), { recursive: true });
-      if (item.isSymbolicLink()) {
+      if (item.isSymbolicLink() && name !== 'fc_payload.json.local') {
         const metadata = await fs.lstat(source);
         await fs.symlink(await fs.readlink(source), target);
         await fs.lchown(target, metadata.uid, metadata.gid);
+      } else {
+        await copyOwnerFile(source, target);
       }
-      else if (item.isFile()) {
-        const metadata = await fs.stat(source);
-        await fs.copyFile(source, target, 1);
-        await fs.chown(target, metadata.uid, metadata.gid);
-        await fs.chmod(target, metadata.mode & 0o777);
-      }
-      else throw Error('无法安全迁移本地文件 ' + name);
     }
   }
+  if (relative || !Object.hasOwn(manifest.files, 'fc_payload.json')) return;
+  const source = path.join(directory, 'fc_payload.json');
+  const bytes = await fs.readFile(source).catch(error => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (!bytes || digest(bytes) === manifest.files['fc_payload.json']) return;
+  const override = path.join(candidate, 'fc_payload.json.local');
+  const retained = await fs.readFile(override).catch(error => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+  if (retained && retained.equals(bytes)) return;
+  if (retained) {
+    for (let n = 1; ; n++) {
+      try { await fs.link(override, override + '.saved-' + n); break; }
+      catch (error) { if (error.code !== 'EEXIST') throw error; }
+    }
+    await fs.unlink(override);
+  }
+  await copyOwnerFile(source, override);
 }
 
 async function parked() {
@@ -207,19 +224,75 @@ async function reloadConsole(previous) {
 }
 
 const launchFiles = ['root-cockpit.mjs', 'package-upgrade.mjs', 'package-transaction.mjs'];
-export async function activatePackage(scriptNames = [], platform = {base, run, consolePid, reloadConsole}) {
+const legacyFiles = {
+  'scripts/xpin_register.sh': [
+    'e6fd5b61b0e27e5ba2354bf360fc5281ea793c74173d72d900e2357527aa7fbb',
+    '1a8045cf013307d8cc6da8bcbd62934330b9a3505564ff1c5189d06386bb84d2',
+  ],
+  'tailscale-kit/bin/stage-bins.sh': ['81c3a3a5a493a22a376d9393ab4fd7a6d103f7ab7879b96b6df496b8ac54bba2'],
+  'tailscale-kit/bin/start-tailscaled.sh': ['ff8247fc72b1167703e5a2c14f5ebd1e454ee081e0c1da50538546b3fee3d631'],
+  'tailscale-kit/bin/service-control.sh': [],
+};
+function legacyTarget(name, base, run) {
+  return path.join(name.startsWith('scripts/') ? run : path.dirname(base), name);
+}
+
+export async function planLegacyCompatibility({base, run, old, next, resident}) {
+  const marker = await fs.readFile(path.join(run, 'network-owner.pid'), 'utf8').catch(() => '');
+  if (marker.trim() === String(resident)) return [];
+  const updates = [];
+  for (const [name, known] of Object.entries(legacyFiles)) {
+    const target = legacyTarget(name, base, run);
+    const current = await fs.lstat(target).catch(error => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    });
+    if (!current) continue;
+    if (!current.isFile()) throw Error('旧守护进程仍在运行，外部脚本需要先确认：' + target);
+    const hash = digest(await fs.readFile(target));
+    if (hash === next.files[name]) continue;
+    if (!next.files[name] || (!known.includes(hash) && old.files[name] !== hash)) {
+      throw Error('旧守护进程仍在运行，保留未知来源脚本：' + target);
+    }
+    updates.push({name, target});
+  }
+  if (updates.some(entry => entry.name === 'tailscale-kit/bin/start-tailscaled.sh')) {
+    const name = 'tailscale-kit/bin/service-control.sh';
+    const target = legacyTarget(name, base, run);
+    if (!await fs.lstat(target).catch(error => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    })) {
+      if (!next.files[name]) throw Error('新包缺少 Tailscale 服务管理组件');
+      updates.push({name, target});
+    }
+  }
+  return updates;
+}
+
+function validJournalTarget(file, base, run) {
+  if (Object.keys(legacyFiles).some(name => legacyTarget(name, base, run) === file)) return true;
+  const relative = path.relative(run, file);
+  return path.join(run, relative) === file &&
+    (launchFiles.includes(relative) || /^scripts\/[A-Za-z0-9_.-]+[.]sh$/.test(relative));
+}
+
+export async function activatePackage(scriptNames = [], platform = {base, run, consolePid, reloadConsole}, updates = []) {
   const {base, run, consolePid, reloadConsole} = platform;
   const previous = await consolePid();
   if (!previous) throw Error('无法确认当前 Web 控制台进程');
   const names = [...launchFiles, ...scriptNames.map(name => 'scripts/' + name)];
-  for (const name of names) {
-    const destination = path.join(run, name);
-    const temporary = destination + '.incoming';
+  const targets = [...updates, ...names.map(name => ({name, target: path.join(run, name)}))];
+  for (const {name, target} of targets) {
+    const temporary = target + '.incoming';
     try {
-      await fs.mkdir(path.dirname(destination), { recursive: true });
+      await fs.mkdir(path.dirname(target), { recursive: true });
       await fs.copyFile(path.join(base, name), temporary, 1);
-      await fs.chmod(temporary, name.startsWith('scripts/') ? 0o755 : 0o644);
-      await fs.rename(temporary, destination);
+      await fs.chmod(temporary, name.endsWith('.sh') ? 0o755 : 0o644);
+      const handle = await fs.open(temporary, 'r');
+      try { await handle.sync(); } finally { await handle.close(); }
+      await fs.rename(temporary, target);
+      await syncDirectory(path.dirname(target));
     } finally {
       await fs.rm(temporary, { force: true });
     }
@@ -288,17 +361,66 @@ async function copyLocalPackage(source, candidate) {
   return manifest;
 }
 
-export async function runPackageUpgrade(platform = runtime, { bootstrap } = {}) {
+async function reportUpgrade(statusPath, phase, detail = '') {
+  await writeUpgradeState(statusPath, {phase, detail, time: Date.now()});
+}
+
+async function retainPrevious(work) {
+  const previous = path.join(work, 'previous');
+  const retained = work + '.previous';
+  if (await present(previous)) {
+    await fs.rm(retained, {recursive: true, force: true});
+    await fs.rename(previous, retained);
+    await syncDirectory(path.dirname(retained));
+    await syncDirectory(work);
+  }
+}
+
+async function present(file) {
+  return fs.lstat(file).catch(error => {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  });
+}
+
+export async function recoverInterruptedUpgrade(platform = runtime) {
+  const {base, work, run, statusPath, recover, healthy, supervisorPid} = platform;
+  if (!await present(work)) return false;
+  let phase;
+  if (await present(path.join(work, journalName))) {
+    phase = await recoverPackageTransaction({
+      base, work, recover,
+      healthy: async (build, legacy) => {
+        // After a cold boot the supported service can be started after file recovery.
+        if (await supervisorPid()) await healthy(build, legacy);
+      },
+      validateTarget: file => validJournalTarget(file, base, run),
+    });
+  } else {
+    if (!await present(path.join(work, '.managed-staging')) || await present(path.join(work, 'previous'))) {
+      throw Error('存在旧版本留下的升级目录，请先核对备份 ' + work);
+    }
+    phase = 'failed';
+  }
+  if (phase === 'succeeded') await retainPrevious(work);
+  await reportUpgrade(statusPath, phase,
+    phase === 'succeeded' ? '已完成中断前通过检查的升级' : '检测到中断，已恢复原配置和安装文件');
+  await fs.rm(work, {recursive: true, force: true});
+  await syncDirectory(path.dirname(work));
+  return true;
+}
+
+export async function runPackageUpgrade(platform = runtime, { bootstrap, coordinated = false } = {}) {
   const { base, work, run, statusPath, job, download, parked, supervisorPid, consolePid,
     healthy, activatePackage, recover, transportIdentities, verifyTransports, available } = platform;
-  const report = async (phase, detail = '') => {
-    await fs.writeFile(statusPath + '.new', JSON.stringify({ phase, detail, time: Date.now() }), { mode: 0o600 });
-    await fs.rename(statusPath + '.new', statusPath);
-  };
+  const report = (phase, detail) => reportUpgrade(statusPath, phase, detail);
   let createdWork = false;
   let preserveBackup = false;
   try {
-    await fs.writeFile(path.join(job, 'pid'), String(process.pid), { mode: 0o600 }).catch(() => {});
+    if (!coordinated) await fs.writeFile(path.join(job, 'pid'), String(process.pid), {mode: 0o600});
+    preserveBackup = true;
+    if (await recoverInterruptedUpgrade(platform)) return;
+    preserveBackup = false;
     await parked();
     if (!await supervisorPid() || !await consolePid()) throw Error('当前安装位置或控制台进程不支持在线切换');
     const contract = (await fs.readFile(path.join(base, 'cockpit-supervisor.sh'), 'utf8')).includes('PACKAGE_SWITCH_CONTRACT=1');
@@ -306,9 +428,10 @@ export async function runPackageUpgrade(platform = runtime, { bootstrap } = {}) 
     const bootstrapCompatible = /^3\.(?:5|6)\.\d+(?:-(?:rc|beta\.)\d+)?$/.test(old.version || '');
     if (!contract && (!bootstrap || !bootstrapCompatible)) throw Error('当前控制台版本不支持在线切换');
     await healthy(old.build, !contract);
-    if (await available() < 160 * 1024) throw Error('持久存储至少需要 160 MiB 可用空间');
+    if (!(await available() >= 160 * 1024)) throw Error('持久存储至少需要 160 MiB 可用空间');
     await fs.mkdir(work, { mode: 0o700 });
     createdWork = true;
+    await writeUpgradeState(path.join(work, '.managed-staging'), {version: 1});
     const candidate = path.join(work, 'candidate');
     let next;
     if (bootstrap) {
@@ -337,14 +460,17 @@ export async function runPackageUpgrade(platform = runtime, { bootstrap } = {}) 
     if (next.files[config] !== old.files[config]) throw Error('本版更改了启动入口，需要本地安装');
     const transports = await transportIdentities();
     const resident = await supervisorPid();
+    const updates = await planLegacyCompatibility({base, run, old, next, resident});
     preserveBackup = true;
     const scriptNames = Object.keys(next.files).flatMap(name => {
       const match = /^scripts\/([A-Za-z0-9_.-]+[.]sh)$/.exec(name);
       return match && match[1] !== 'xpin_register.sh' ? [match[1]] : [];
     });
     const success = await switchPackage({ base, candidate, work, oldBuild: old.build, newBuild: next.build,
-      runtimeFiles: [...launchFiles, ...scriptNames.map(name => "scripts/" + name)].map(name => path.join(run, name)),
-      activate: () => activatePackage(scriptNames),
+      legacyHealth: !contract,
+      runtimeFiles: [...launchFiles, ...scriptNames.map(name => "scripts/" + name)].map(name => path.join(run, name))
+        .concat(updates.map(entry => entry.target)),
+      activate: () => activatePackage(scriptNames, undefined, updates),
       recover,
       parked, report,
       healthy: async build => {
@@ -362,29 +488,83 @@ export async function runPackageUpgrade(platform = runtime, { bootstrap } = {}) 
         // Retain the previous tree on success, or the whole journal on incomplete rollback.
         const current = await readJSON(statusPath).catch(() => null);
         if (current?.phase === 'succeeded') {
-          const previous = path.join(work, 'previous');
-          const retained = work + '.previous';
-          await fs.rm(retained, { recursive: true, force: true });
-          await fs.rename(previous, retained);
+          await retainPrevious(work);
           await fs.rm(work, { recursive: true, force: true });
         }
       }
     } finally {
-      await fs.rm(job, { recursive: true, force: true });
+      if (!coordinated) await fs.rm(job, { recursive: true, force: true });
     }
   }
 }
 
+export async function monitorUpgradeWorker({launch, recover, failed}) {
+  const code = await new Promise((resolve, reject) => {
+    const child = launch();
+    child.once('error', reject);
+    child.once('exit', resolve);
+  });
+  if (code !== 0 && !await recover()) await failed();
+}
+
+async function claimRecoveryLock() {
+  try { await fs.mkdir(job, {mode: 0o700}); return; }
+  catch (error) { if (error.code !== 'EEXIST') throw error; }
+  const status = await fs.stat(job);
+  if (Date.now() - status.mtimeMs < 15000) throw Error('已有升级任务');
+  for (const name of ['pid', 'worker.pid']) {
+    const pid = Number(await fs.readFile(path.join(job, name), 'utf8').catch(() => ''));
+    if (!Number.isSafeInteger(pid) || pid <= 1) continue;
+    try { process.kill(pid, 0); }
+    catch (error) { if (error.code === 'ESRCH') continue; throw error; }
+    throw Error('已有升级任务');
+  }
+  // Atomically retire a stale lock before competing for a new one.
+  const stale = job + '.stale.' + process.pid;
+  await fs.rename(job, stale);
+  try { await fs.mkdir(job, {mode: 0o700}); }
+  finally { await fs.rm(stale, {recursive: true, force: true}); }
+}
+
+async function superviseUpgrade(action, source) {
+  if (action === '--recover') {
+    await fs.mkdir(run, {recursive: true});
+    await claimRecoveryLock();
+  }
+  else if (action !== '--apply') await fs.mkdir(job, {mode: 0o700});
+  try {
+    await fs.writeFile(path.join(job, 'pid'), String(process.pid), {mode: 0o600});
+    if (action === '--recover') {
+      if (!await recoverInterruptedUpgrade()) console.log('没有待恢复的升级');
+      return;
+    }
+    await monitorUpgradeWorker({
+      launch: () => spawn(process.execPath, [fileURLToPath(import.meta.url), '--worker', ...(source ? [source] : [])],
+        {stdio: 'inherit'}),
+      recover: () => recoverInterruptedUpgrade(),
+      failed: () => reportUpgrade(statusPath, 'failed', '升级进程意外退出'),
+    });
+    if (action === '--bootstrap') {
+      const status = await readJSON(statusPath);
+      console.log(status.phase, status.detail || '');
+      if (status.phase !== 'succeeded') process.exitCode = 1;
+    }
+  } catch (error) {
+    await reportUpgrade(statusPath, 'recovery_required', error.message);
+    throw error;
+  } finally {
+    await fs.rm(job, {recursive: true, force: true});
+  }
+}
+
 async function cli() {
-  if (process.argv[2] === '--apply') {
-    await runPackageUpgrade();
-  } else if (process.argv[2] === '--bootstrap') {
-    await fs.mkdir(job, { mode: 0o700 });
-    await fs.writeFile(path.join(job, 'pid'), String(process.pid), { mode: 0o600 }).catch(() => {});
-    await runPackageUpgrade(runtime, {bootstrap: path.resolve(process.argv[3])});
-    const status = await readJSON(statusPath);
-    console.log(status.phase, status.detail || '');
-    if (status.phase !== 'succeeded') process.exitCode = 1;
+  const action = process.argv[2];
+  const source = process.argv[3] && path.resolve(process.argv[3]);
+  if (action === '--worker') {
+    await fs.writeFile(path.join(job, 'worker.pid'), String(process.pid), {mode: 0o600});
+    await runPackageUpgrade(runtime, {bootstrap: source, coordinated: true});
+  } else if (['--apply', '--bootstrap', '--recover'].includes(action)) {
+    await superviseUpgrade(action, source);
   }
 }
 

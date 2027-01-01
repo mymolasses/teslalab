@@ -6,59 +6,126 @@ async function exists(file) {
   catch (error) { if (error.code === 'ENOENT') return false; throw error; }
 }
 
-// Only the release tree and TeslaLab runtime files belong to this transaction.
-export async function switchPackage({ base, candidate, work, runtimeFiles, oldBuild, newBuild,
-  activate, recover, healthy, parked, report, rename = fs.rename }) {
-  const previous = path.join(work, 'previous');
-  const saved = [];
-  let switching = false;
-  let oldMoved = false;
-  let newMoved = false;
+export async function syncDirectory(directory) {
+  const handle = await fs.open(directory, 'r');
+  try { await handle.sync(); }
+  finally { await handle.close(); }
+}
 
-  for (const target of runtimeFiles) {
-    const backup = path.join(path.dirname(target), '.' + path.basename(target) + '.before-upgrade');
-    if (await exists(backup)) throw Error('已有运行文件备份，需先完成恢复');
-    saved.push({ target, backup, present: await exists(target), linked: false });
-  }
+export async function writeUpgradeState(file, state) {
+  const pending = file + '.new';
+  const handle = await fs.open(pending, 'w', 0o600);
   try {
-    for (const entry of saved) {
-      if (!entry.present) continue;
-      await fs.link(entry.target, entry.backup);
-      entry.linked = true;
+    await handle.writeFile(JSON.stringify(state));
+    await handle.sync();
+  } finally { await handle.close(); }
+  await fs.rename(pending, file);
+  await syncDirectory(path.dirname(file));
+}
+
+async function move(source, destination, rename = fs.rename) {
+  await rename(source, destination);
+  const parent = path.dirname(source);
+  await syncDirectory(parent);
+  if (parent !== path.dirname(destination)) await syncDirectory(path.dirname(destination));
+}
+
+async function syncPackageTree(directory) {
+  for (const entry of await fs.readdir(directory, {withFileTypes: true})) {
+    const file = path.join(directory, entry.name);
+    if (entry.isDirectory()) await syncPackageTree(file);
+    else if (entry.isFile()) {
+      const handle = await fs.open(file, 'r');
+      try { await handle.sync(); } finally { await handle.close(); }
     }
+  }
+  await syncDirectory(directory);
+}
+
+export const journalName = 'transaction.json';
+
+export async function recoverPackageTransaction({base, work, recover, healthy, validateTarget = () => true}) {
+  const journal = JSON.parse(await fs.readFile(path.join(work, journalName), 'utf8'));
+  if (journal.base !== base || !['prepared', 'switching', 'committed'].includes(journal.phase) ||
+      !Array.isArray(journal.saved) || journal.saved.some(entry => typeof entry.present !== 'boolean' ||
+        typeof entry.target !== 'string' || !validateTarget(entry.target))) {
+    throw Error('升级日志或备份范围不合法');
+  }
+  const previous = path.join(work, 'previous');
+  const candidate = path.join(work, 'candidate');
+  const committed = journal.phase === 'committed';
+  if (journal.phase !== 'prepared' && !committed) {
+    if (await exists(previous)) {
+      if (await exists(base)) {
+        if (await exists(candidate)) throw Error('升级候选目录状态不明，保留全部备份');
+        await move(base, candidate);
+      }
+      await move(previous, base);
+    }
+    if (!await exists(base)) throw Error('旧安装目录缺失，保留备份');
+  }
+  for (const {target, present} of journal.saved) {
+    const backup = backupPath(target);
+    if (await exists(backup)) {
+      if (!committed && journal.phase === 'switching') await move(backup, target);
+      // rename of two hard links to the same inode is a no-op.
+      await fs.rm(backup, {force: true});
+      await syncDirectory(path.dirname(target));
+    } else if (!committed && journal.phase === 'switching' && !present) {
+      await fs.rm(target, {force: true});
+    }
+  }
+  if (journal.phase === 'switching') {
+    await recover();
+    await healthy(journal.oldBuild, !!journal.legacyHealth);
+  }
+  return committed ? 'succeeded' : journal.phase === 'switching' ? 'rolled_back' : 'failed';
+}
+
+function backupPath(target) {
+  return path.join(path.dirname(target), '.' + path.basename(target) + '.before-upgrade');
+}
+
+// Persist the intent before mutating the release tree or the runtime filenames.
+export async function switchPackage({base, candidate, work, runtimeFiles, oldBuild, newBuild, legacyHealth,
+  activate, recover, healthy, parked, report, rename = fs.rename}) {
+  const previous = path.join(work, 'previous');
+  const journal = path.join(work, journalName);
+  const saved = [];
+  for (const target of runtimeFiles) {
+    if (await exists(backupPath(target))) throw Error('已有运行文件备份，需先完成恢复');
+    saved.push({target, present: await exists(target)});
+  }
+  const state = {base, oldBuild, newBuild, legacyHealth, saved, phase: 'prepared'};
+  await writeUpgradeState(journal, state);
+  const rollback = () => recoverPackageTransaction({base, work, recover, healthy});
+  try {
+    for (const {target, present} of saved) {
+      if (!present) continue;
+      await fs.link(target, backupPath(target));
+      await syncDirectory(path.dirname(target));
+    }
+    await syncPackageTree(candidate);
     await parked();
     await report('switching');
-    switching = true;
-    await rename(base, previous);
-    oldMoved = true;
-    await rename(candidate, base);
-    newMoved = true;
+    state.phase = 'switching';
+    await writeUpgradeState(journal, state);
+    await move(base, previous, rename);
+    await move(candidate, base, rename);
     await activate();
     await healthy(newBuild);
   } catch (failure) {
-    try {
-      if (newMoved) await rename(base, candidate);
-      if (oldMoved) await rename(previous, base);
-      for (const entry of saved) {
-        if (entry.linked) {
-          // rename(a, b) is a no-op if both paths already refer to the same inode.
-          await rename(entry.backup, entry.target);
-          await fs.rm(entry.backup, { force: true });
-        } else if (switching && !entry.present) {
-          await fs.rm(entry.target, { force: true });
-        }
-      }
-      if (newMoved) await recover();
-      if (switching) await healthy(oldBuild);
-    } catch (rollback) {
-      throw new Error(`升级失败，自动回退未完成（${rollback.message}），备份位于 ${work}`, { cause: rollback });
+    let phase;
+    try { phase = await rollback(); }
+    catch (error) {
+      throw new Error('升级失败，回退未完成，已保留备份 ' + work + '（' + error.message + '）', {cause: error});
     }
-    await report(switching ? 'rolled_back' : 'failed', failure.message);
+    await report(phase, failure.message);
     return false;
   }
-  for (const entry of saved) {
-    if (entry.linked) await fs.rm(entry.backup, { force: true });
-  }
+  state.phase = 'committed';
+  await writeUpgradeState(journal, state);
+  await rollback();
   await report('succeeded');
   return true;
 }

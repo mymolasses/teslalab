@@ -33,7 +33,7 @@ try {
   const readManifest = directory => fs.readFile(path.join(directory, 'release.json'), 'utf8').then(JSON.parse);
   const [old, initial, next] = await Promise.all([legacy, bootstrap, target].map(readManifest));
   assert(['3.5.2','3.6.2'].includes(old.version),old.version);
-  assert(['3.6.2','3.6.2-rc1','3.6.3-rc1'].includes(initial.version),initial.version);
+  assert(['3.6.2','3.6.2-rc1','3.6.3-rc1','3.6.3-rc2'].includes(initial.version),initial.version);
   assert.equal(next.version, '3.6.3');
   const actualWorker = await import(pathToFileURL(path.join(bootstrap, 'package-upgrade.mjs')).href);
   const base = path.join(root, 'root-cockpit');
@@ -44,6 +44,15 @@ try {
   await fs.cp(legacy, base, {recursive:true,preserveTimestamps:true});
   await fs.mkdir(path.join(run, 'scripts'), {recursive:true});
   await fs.copyFile(path.join(base,'root-cockpit.mjs'), path.join(run,'root-cockpit.mjs'));
+  const legacyMigrations = initial.version === '3.6.3-rc2' ? [
+    ['scripts/xpin_register.sh', path.join(run, 'scripts/xpin_register.sh')],
+    ['tailscale-kit/bin/stage-bins.sh', path.join(root, 'tailscale-kit/bin/stage-bins.sh')],
+    ['tailscale-kit/bin/start-tailscaled.sh', path.join(root, 'tailscale-kit/bin/start-tailscaled.sh')],
+  ] : [];
+  for (const [file, destination] of legacyMigrations) {
+    await fs.mkdir(path.dirname(destination), {recursive: true});
+    await fs.copyFile(path.join(legacy, file), destination);
+  }
   const settings = new Map([
     [path.join(root,'fc_payload.json'), '{"custom_nav":true}'],
     [path.join(root,'voice_config.json'), '{"mode":"gemini"}'],
@@ -116,7 +125,7 @@ try {
       assert.match(url,/releases\/download\/v3\.6\.3\//);
       return targetArchive;
     },
-    activatePackage:names=>actualWorker.activatePackage(names,scoped),
+    activatePackage:(names,_platform,updates)=>actualWorker.activatePackage(names,scoped,updates),
     recover:()=>scoped.reloadConsole(),
     healthy:async(build,legacyHealth=false)=>{
       logs.push('health:'+build);
@@ -154,6 +163,9 @@ try {
   assert.equal(JSON.parse(await fs.readFile(statusPath)).phase,'succeeded');
   await checkFiles();
   await checkLinks('bootstrap installed');
+  for (const [file, destination] of legacyMigrations) {
+    assert.deepEqual(await fs.readFile(destination), await fs.readFile(path.join(bootstrap, file)), file);
+  }
 
   // Execute the bundled UI callback and HTTP handler, with actual local HTTP requests.
   const backend=await fs.readFile(path.join(run,'root-cockpit.mjs'),'utf8');

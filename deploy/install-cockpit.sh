@@ -8,6 +8,11 @@ RUN_DIR="/run/cockpit"
 MERGED_DIR="${RUN_DIR}/webapps-merged"
 WEBAPPS_TARGET="/usr/tesla/UI/assets/web-apps"
 PORT="18888"
+if [ "${1:-}" = "--recover-upgrade" ]; then
+    NODE_BIN=/opt/tesla-wmpf/bin/node
+    [ -x "$NODE_BIN" ] || NODE_BIN=$(command -v node)
+    exec "$NODE_BIN" "$SCRIPT_DIR/package-upgrade.mjs" --recover
+fi
 if [ "${1:-}" = "--bootstrap-upgrade" ]; then
     NODE_BIN=/opt/tesla-wmpf/bin/node
     [ -x "$NODE_BIN" ] || NODE_BIN=$(command -v node)
