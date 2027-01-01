@@ -82,7 +82,7 @@ if [ -f "${SCRIPT_DIR}/fc_payload.json" ] && [ ! -e /home/tesla/fc_payload.json 
 fi
 if [ -d "${SCRIPT_DIR}/tailscale-kit/bin" ]; then
     mkdir -p /home/tesla/tailscale-kit/bin /home/tesla/tailscale-kit/state /home/tesla/tailscale-kit/run /home/tesla/tailscale-kit/log
-    for tsf in tailscale tailscaled kit.sha256 install-kit.sh stage-bins.sh ts start-sshd.sh start-tailscaled.sh stop-tailscaled.sh status.sh; do
+    for tsf in tailscale tailscaled kit.sha256 install-kit.sh stage-bins.sh ts start-sshd.sh start-tailscaled.sh stop-tailscaled.sh status.sh service-control.sh; do
         case "$tsf" in
             tailscale|tailscaled)
                 [ ! -e "/home/tesla/tailscale-kit/bin/${tsf}" ] && [ ! -L "/home/tesla/tailscale-kit/bin/${tsf}" ] || continue ;;
@@ -105,6 +105,18 @@ if [ -d "${SCRIPT_DIR}/tailscale-kit/bin" ]; then
         cp -f "${SCRIPT_DIR}/tailscale-kit/config.env.default" /home/tesla/tailscale-kit/config.env
         chmod 0600 /home/tesla/tailscale-kit/config.env
     fi
+    for name in teslalab-tailscale teslalab-sshd; do
+        source="${SCRIPT_DIR}/tailscale-kit/services/$name"
+        reference="/home/tesla/tailscale-kit/services/$name"
+        [ -f "$source/run" ] || continue
+        mkdir -p "$reference"
+        # Published service entry points stay stable across kit upgrades.
+        if [ ! -e "$reference/run" ] && [ ! -L "$reference/run" ]; then
+            cp "$source/run" "$reference/run"
+            chmod 0755 "$reference/run"
+        fi
+        [ -e "$reference/down" ] || cp "$source/down" "$reference/down"
+    done
     echo "  -> synced /home/tesla/tailscale-kit (existing state & keys preserved)"
 fi
 if [ -f /home/tesla/apply_feature_config.sh ]; then

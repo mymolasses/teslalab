@@ -138,7 +138,7 @@ for p in deploy.rglob('*'):
     if p.suffix=='.sh': subprocess.run(['sh','-n',str(p)],check=True)
     if p.suffix in ['.js','.mjs']:subprocess.run(['node','--check',str(p)],check=True)
 for js in re.findall(b'<script>(.*?)</script>',ui,re.S):subprocess.run(['node','--check','-'],input=js,check=True)
-for file in ['continuity.cjs','channels.cjs','voice-stage.py','upgrade-coexistence.py','package-upgrade.mjs','voice.cjs','queue.cjs','regression.cjs','usb.py','install.py','media-state.cjs','restore.py']:
+for file in ['continuity.cjs','channels.cjs','voice-stage.py','upgrade-coexistence.py','network-service-ownership.py','package-upgrade.mjs','voice.cjs','queue.cjs','regression.cjs','usb.py','install.py','media-state.cjs','restore.py']:
     subprocess.run(['node' if file.endswith(('.cjs', '.mjs')) else 'python3',str(root/'tests'/file)],check=True)
 dest=root/'dist'
 dest.mkdir(exist_ok=True)

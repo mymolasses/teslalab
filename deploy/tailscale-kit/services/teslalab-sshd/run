@@ -1,0 +1,3 @@
+#!/bin/sh
+# Only the kit's SSH instance. The system SSH service remains independent.
+exec /bin/sh /home/tesla/tailscale-kit/bin/start-sshd.sh --service

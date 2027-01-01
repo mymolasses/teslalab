@@ -12,7 +12,16 @@ mkdir -p "$DIR/run" "$DIR/state" "$DIR/log" /run/tailscale 2>/dev/null
 exec 7>"$DIR/run/lifecycle.lock" || exit 1
 flock -w 15 7 || exit 1
 FOREGROUND=0
-[ "${1:-}" = "--foreground" ] && FOREGROUND=1
+case "${1:-}" in --foreground|--service) FOREGROUND=1 ;; esac
+if [ "${1:-}" != --service ] && { [ -e /service/teslalab-tailscale ] || [ -L /service/teslalab-tailscale ]; }; then
+    case "${1:-}" in
+        "") exec /bin/sh "$DIR/bin/service-control.sh" tailscale start 7>&- ;;
+        --stop) exec /bin/sh "$DIR/bin/service-control.sh" tailscale stop 7>&- ;;
+        --restart) exec /bin/sh "$DIR/bin/service-control.sh" tailscale restart 7>&- ;;
+        --foreground) exit 0 ;;
+        *) exit 2 ;;
+    esac
+fi
 
 ts_owned() {
     case "$1" in ""|0*|*[!0-9]*) return 1 ;; esac
@@ -55,14 +64,19 @@ case "${1:-}" in
         stop_daemon || exit 1
         pid="" ;;
     --foreground) [ ! -f "$MANUAL_STOP" ] || exit 0 ;;
+    --service) ;;
     "") rm -f "$MANUAL_STOP" || exit 1 ;;
     *) exit 2 ;;
 esac
-if [ -f "$DIR/authorized_keys" ]; then
+if [ "${1:-}" != --service ] && [ -f "$DIR/authorized_keys" ]; then
     /bin/sh "$DIR/bin/start-sshd.sh" 7>&- >/dev/null 2>&1 || echo 'SSHD not ready' >&2
 fi
 if ts_owned "$pid"; then
     [ -S "$SOCK" ] || { echo "tailscaled starting or unhealthy"; exit 1; }
+    if [ "${1:-}" = --service ]; then
+        echo "tailscaled is already running outside this service" >&2
+        exit 1
+    fi
     echo "tailscaled already running (pid $pid)"
     exit 0
 fi

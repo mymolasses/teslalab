@@ -329,6 +329,7 @@ ssh_state() {
 }
 # END ssh-state
 check_ssh() {
+    [ ! -e /service/teslalab-sshd ] && [ ! -L /service/teslalab-sshd ] || return 0
     [ -f "$_ts_dir/bin/start-sshd.sh" ] && [ -f "$_ts_dir/authorized_keys" ] || return 0
     case "$(ssh_state)" in running|unknown) return 0 ;; esac
     /bin/sh "$_ts_dir/bin/start-sshd.sh" 9>&- >/dev/null 2>&1 &
@@ -410,7 +411,9 @@ while true; do
     # 9) Tailscale / SSHD 哨兵免疫保活（首轮与每 ~30s 巡检；以 --foreground 作为 runsvdir-cockpit 直接子进程运行，PPID!=1 免疫 runmode_helper 强杀）
     if ! upgrade_lock_active && { [ "${DC_TICK}" -eq 1 ] || [ $((DC_TICK % 10)) -eq 0 ]; }; then
         _ts_dir="/home/tesla/tailscale-kit"
-        if [ -f "$_ts_dir/bin/start-tailscaled.sh" ] && [ -s "$_ts_dir/state/tailscaled.state" ] && [ ! -f "$_ts_dir/run/manual_stop" ]; then
+        if [ -e /service/teslalab-tailscale ] || [ -L /service/teslalab-tailscale ]; then
+            check_ssh
+        elif [ -f "$_ts_dir/bin/start-tailscaled.sh" ] && [ -s "$_ts_dir/state/tailscaled.state" ] && [ ! -f "$_ts_dir/run/manual_stop" ]; then
             _ts_pid=$(cat "$_ts_dir/run/tailscaled.pid" 2>/dev/null || true)
             _ts_alive=0
             case "$_ts_pid" in

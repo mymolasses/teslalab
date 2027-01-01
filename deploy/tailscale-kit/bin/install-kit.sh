@@ -98,8 +98,14 @@ fi
 exec 7>&-
 phase starting
 sh "$bin/start-tailscaled.sh" 5>&- || fail '启动失败'
+# Runit can report an up service before tailscaled opens its local API socket.
+attempt=0
+while [ ! -S "$run/tailscaled.sock" ] && [ "$attempt" -lt 40 ]; do
+    sleep 0.25
+    attempt=$((attempt+1))
+done
 [ -S "$run/tailscaled.sock" ] || fail '服务套接字未就绪'
-if [ -f "$dir/authorized_keys" ]; then
+if [ -f "$dir/authorized_keys" ] && [ ! -e /service/teslalab-sshd ] && [ ! -L /service/teslalab-sshd ]; then
     pid=$(cat /run/tailscale-kit/sshd2222.pid 2>/dev/null || true)
     [ "$(readlink "/proc/$pid/exe" 2>/dev/null)" = /usr/sbin/sshd ] || fail 'SSH 未就绪'
 fi

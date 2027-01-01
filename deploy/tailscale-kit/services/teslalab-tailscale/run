@@ -1,0 +1,3 @@
+#!/bin/sh
+# Foreground process for a platform-managed runit service.
+exec /bin/sh /home/tesla/tailscale-kit/bin/start-tailscaled.sh --service

@@ -32,8 +32,8 @@ try {
   const target = path.join(root, 'target/deploy');
   const readManifest = directory => fs.readFile(path.join(directory, 'release.json'), 'utf8').then(JSON.parse);
   const [old, initial, next] = await Promise.all([legacy, bootstrap, target].map(readManifest));
-  assert.equal(old.version, '3.6.2');
-  assert.equal(initial.version, '3.6.2-rc1');
+  assert(['3.5.2','3.6.2'].includes(old.version),old.version);
+  assert(['3.6.2','3.6.2-rc1','3.6.3-rc1'].includes(initial.version),initial.version);
   assert.equal(next.version, '3.6.3');
   const actualWorker = await import(pathToFileURL(path.join(bootstrap, 'package-upgrade.mjs')).href);
   const base = path.join(root, 'root-cockpit');

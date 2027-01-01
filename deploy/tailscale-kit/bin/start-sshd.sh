@@ -1,7 +1,14 @@
 #!/bin/sh
 DIR="/home/tesla/tailscale-kit"
+if [ "${1:-}" != --service ] && { [ -e /service/teslalab-sshd ] || [ -L /service/teslalab-sshd ]; }; then
+    exec /bin/sh "$DIR/bin/service-control.sh" sshd start
+fi
 mkdir -p /run/tailscale-kit /var/empty 2>/dev/null
-[ -f "$DIR/authorized_keys" ] || exit 0
+if [ ! -s "$DIR/authorized_keys" ]; then
+    [ "${1:-}" != --service ] && exit 0
+    echo "SSH service requires an existing authorized_keys" >&2
+    exit 1
+fi
 if [ ! -f "$DIR/host_ed25519_key" ]; then
   if [ -r /etc/ssh/ssh_host_ed25519_key ]; then
     cp -f /etc/ssh/ssh_host_ed25519_key "$DIR/host_ed25519_key"
@@ -39,5 +46,11 @@ ssh_state() {
     esac
 }
 # END ssh-state
-case "$(ssh_state)" in running) exit 0 ;; unknown) exit 1 ;; esac
+case "$(ssh_state)" in
+    running) [ "${1:-}" != --service ] && exit 0; exit 1 ;;
+    unknown) exit 1 ;;
+esac
+if [ "${1:-}" = --service ]; then
+    exec /usr/sbin/sshd -D -e -f "$DIR/sshd_config"
+fi
 /usr/sbin/sshd -f "$DIR/sshd_config"
