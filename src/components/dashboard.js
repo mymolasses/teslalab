@@ -15,7 +15,7 @@ const art=(kind,color)=>'<svg class="art" viewBox="0 0 300 200" fill="none">'+(k
 Array.from({length:39},(_,i)=>{let x=i*7.6,h=(6+Math.abs(Math.sin(i*.39))*47+Math.sin(i*1.7)*8)*Math.sin(i/39*Math.PI);return '<path d="M'+x+' '+(100-h)+'v'+(h*2)+'" stroke="'+color+'" stroke-width="4.8" stroke-linecap="round" opacity="'+(.32+.65*Math.sin(i/39*Math.PI))+'"/>'}).join(''))+'</svg>'
 
   const modules=[
-    ['gd','AI 语音',9],['cp','无线 CarPlay',11],['am','无损音频',10],
+    ['gd','AI 语音',9],['cp','CarPlay（有线/无线）',11],['am','无损音频',10],
     ['fsd','FSD 与 APE',1],['fcp','防降级保护',12],['ru','地区与 Preload',2],['dc','行车记录仪',13],
     ['sys','系统与服务',5],['cap','网络抓包',3],['qs','快捷终端',4],['ssh','SSH 与 VPN',14]
   ];
@@ -158,6 +158,7 @@ Array.from({length:39},(_,i)=>{let x=i*7.6,h=(6+Math.abs(Math.sin(i*.39))*47+Mat
   pane.onclick=e=>{if(e.target===pane)close()};
   compact.addListener(close);
   document.addEventListener('keydown',e=>{
+    if(byId('tlConfirm')?.open || byId('apeConfirmModal')?.style.display==='flex') return;
     if(e.key==='Escape'){
       if(byId('slideDrawerMask').classList.contains('open'))closeSlideDrawer();
       else close();

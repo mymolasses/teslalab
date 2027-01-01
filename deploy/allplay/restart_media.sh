@@ -55,7 +55,7 @@ fail() { echo "$*" >&2; exit 1; }
 case ${ALLPLAY_WIRED:-on} in on|off) ;; *) fail "Invalid wired preference" ;; esac
 case ${ALLPLAY_MEDIA_CARD:-on} in on|off) ;; *) fail "Invalid media preference" ;; esac
 case ${ALLPLAY_CARPLAY_HFP:-keep} in keep|auto) ;; *) fail "Invalid HFP preference" ;; esac
-case ${ALLPLAY_DISPLAY_DPI:-132} in 8[0-9]|9[0-9]|1[0-7][0-9]|180) ;; *) fail "Invalid DPI" ;; esac
+case ${ALLPLAY_DISPLAY_DPI:-132} in 7[0-9]|8[0-9]|9[0-9]|1[0-7][0-9]|180) ;; *) fail "Invalid DPI" ;; esac
 case ${ALLPLAY_BT_ADAPTER:-auto} in auto|front|rear) ;; *) fail "Invalid ALLPLAY_BT_ADAPTER" ;; esac
 case ${ALLPLAY_MIC-on} in on|off) ;; *) fail "Invalid ALLPLAY_MIC" ;; esac
 case ${ALLPLAY_PACING-on} in on|off) ;; *) fail "Invalid ALLPLAY_PACING" ;; esac

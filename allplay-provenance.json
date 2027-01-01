@@ -1,9 +1,9 @@
 {
   "target": "2026.26.200.11 AMD",
-  "native_commit": "22a4bf953e97e452730ac539a1583eeb092b931f",
-  "build_run": "https://github.com/mymolasses/allplay-tesla-ci/actions/runs/53006713555",
-  "artifact_sha256": "db312fb8f6ce1a5e82796db544b6814d2885edcf8de48d7c62c71e0f848f6448",
-  "base": "9ab112f",
+  "native_commit": "e097a19e5ce003b8f63a524f38a4375d05f896bd",
+  "build_run": "https://github.com/mymolasses/allplay-tesla-ci/actions/runs/53089995085",
+  "artifact_sha256": "ad212f570e34e49190281109512e6d68ed8ce6f847fecab367bf96c5aafcbfad",
+  "base": "5ac2b6e",
   "port": "taylorosie13/allplay-tesla@6819bbc",
   "teslalab_overrides": [
     "app.conf",
@@ -11,16 +11,16 @@
     "NOTICE.txt"
   ],
   "sha256": {
-    "deploy/allplay/NOTICE.txt": "cbe56ee373f75dd39f119a5a4fef56a3eade60c0f4c87ff1edfd3b43304e9e7f",
+    "deploy/allplay/NOTICE.txt": "0be326be6a62bae018a8450904f58067fe7a7f4e3c85f887542bd451025318a8",
     "deploy/allplay/apps/AllPlayView/allplay.png": "084f17e5ac0ad8b57ed294b0743c5c31d6ffec120bbd31c930b3d8a7f932d449",
     "deploy/allplay/apps/AllPlayView/app.conf": "df97bfb06de530a58a4fe4ecc18cfbed50e182f8df6c26501968b8516fcb8015",
-    "deploy/allplay/apps/AllPlayView/libAllPlayView.so": "8feebf58a856dcfcf9c19cd68150422a7cd3b4cfe5617a19abf19af986e9c42d",
-    "deploy/allplay/bin/allplay-rootd": "f2963d57d738028e5bd252e0d86fe0f7bb082fbf1bd38e66c1415df7080d01de",
+    "deploy/allplay/apps/AllPlayView/libAllPlayView.so": "a3b99f7113f08c719e3d80a42649dc3ebd75c96df596a8d192dd894f3a978e42",
+    "deploy/allplay/bin/allplay-rootd": "4fd490c91b09b94cd259a6624a04b77be3bfabb678f56aa7e0c8b6d667c54977",
     "deploy/allplay/bin/allplay-usb": "ea85a59ca5c9035a2856977d40d92355b4fd0d01a681a32afcbfc549444b825b",
-    "deploy/allplay/bin/carplay-allplay": "0dcbac6b7ae7e4b9c1b0b4539b4a1f78aaf8b104258ec2a81de8c90cad1aace2",
-    "deploy/allplay/bin/carplay-view": "7f9733ca60f52237914bae99ced2c2af620ed8f0c216b9dafe9a6eaa36fc9443",
+    "deploy/allplay/bin/carplay-allplay": "dd3f32c61d98032725c6af06981fb7d06e0ae18c8cf5151b6ff53fad56e11ae2",
+    "deploy/allplay/bin/carplay-view": "d925878db1484801f5e262b76106e6a4f086dffd14429011e59cdb25e2585db4",
     "deploy/allplay/inject/allplay_sched4.so": "c802bfe93f50df5d68065853bc6d90367bc69e23d407391e9717840aaeadc5e8",
     "deploy/allplay/inject/ptrace_call": "db34c73c03e59cd46e20e9ef7a6af4ffd2a739f5ba12ccaa6ae1e8daeaecdf4f",
-    "deploy/allplay/restart_media.sh": "91531f246e6b15d1616df33a501628460508fc4b3a783aecd8cbe03780a3392f"
+    "deploy/allplay/restart_media.sh": "9bcef8daa74ffde0313948a81e8060463c40c7f8d3cc3a53a0051fd19efd501f"
   }
 }

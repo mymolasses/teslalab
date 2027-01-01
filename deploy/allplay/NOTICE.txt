@@ -1,5 +1,5 @@
 AllPlay 2026.26.200.11
-Source: https://github.com/mymolasses/allplay-tesla-ci/commit/22a4bf953e97e452730ac539a1583eeb092b931f
+Source: https://github.com/mymolasses/allplay-tesla-ci/commit/e097a19e5ce003b8f63a524f38a4375d05f896bd
 Wired transport, speed and media integration: taylorosie13/allplay-tesla@6819bbc
 
 MIT License

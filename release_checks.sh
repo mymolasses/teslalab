@@ -9,6 +9,8 @@ python3 tests/workers.py
 python3 tests/services.py
 python3 package_variants.py
 node tests/layout.cjs
+node tests/confirm5.cjs
+node tests/ape6.cjs
 node tests/settings.cjs
 node tests/voice343.cjs
 node tests/voice344.cjs

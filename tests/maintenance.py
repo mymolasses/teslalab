@@ -10,7 +10,7 @@ with TemporaryDirectory() as d:
     root=Path(d)
     dpi=part('deploy/scripts/start_allplay.sh','# BEGIN dpi projection','# END dpi projection')
     dpi=dpi.replace('/home/tesla/teslalab-carplay-dpi','./saved').replace('/tmp/allplay-tesla/phone-state/display_dpi','./runtime').replace('chown tesla:tesla','true')
-    for raw,expected in [('80',80),('132',132),('180',180),('181',180),('240',180),('0',132),('132bad',132),('1a80',132)]:
+    for raw,expected in [('69',132),('70',70),('80',80),('132',132),('180',180),('181',180),('240',180),('0',132),('132bad',132),('1a80',132)]:
         (root/'saved').write_text(raw)
         shell(dpi,root)
         assert (root/'runtime').read_text().strip()==str(expected)
@@ -23,8 +23,8 @@ with TemporaryDirectory() as d:
     check=m[m.index('function parseCarplayDpi'):m.index('let carplayTransition')]
     subprocess.run(['node','-e',check+"""
 const assert=require('node:assert/strict');
-for(const bad of [null, false, [], '100x',80.5,'08',79,181,240,undefined])assert.equal(parseCarplayDpi(bad),null);
-for(const n of [0,80,132,180])assert.equal(parseCarplayDpi(String(n)),n);
+for(const bad of [null, false, [], '100x',80.5,'08',69,181,240,undefined])assert.equal(parseCarplayDpi(bad),null);
+for(const n of [0,70,79,80,132,180])assert.equal(parseCarplayDpi(String(n)),n);
 """],check=True)
     log=Path('deploy/cockpit-supervisor.sh').read_text()
     trim=log[log.index('trim_log()'):log.index('cleanup()')]

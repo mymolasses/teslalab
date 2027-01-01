@@ -616,7 +616,7 @@ html.dark[data-layout=split] .picture{background:linear-gradient(125deg,#233e35,
 .term-input-row input{min-width:150px}
 .slide-drawer-body{padding:15px}
  .launch{min-height:55px}
-.toast{bottom:20px}
+.toast{bottom:24px;left:24px;transform:none;max-width:min(460px,calc(100vw - 48px));border-radius:14px;padding:16px 20px;background:#202329;color:#fff;z-index:2100}
 .patch-item{flex-wrap:wrap}
 }
 @media(max-width:620px){
@@ -685,6 +685,25 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
 .resourceSettings label{display:flex;align-items:center;gap:8px}
 #tlDelay{width:110px;height:40px}
 #tlPressure{width:20px;height:20px;accent-color:var(--blue)}
+#tlConfirm,#apeConfirmModal>div{
+  box-sizing:border-box;width:min(460px,calc(100vw - 36px))!important;max-height:85vh;overflow:auto;
+  border:none!important;border-radius:16px!important;padding:28px!important;background:var(--card)!important;
+  color:var(--text);box-shadow:0 16px 64px #0003!important;
+}
+#tlConfirm::backdrop,#apeConfirmModal{background:rgba(10,14,21,.48)!important;backdrop-filter:blur(5px)}
+#tlConfirm h2,#apeConfirmTitle{margin:0 0 12px;font-size:21px;font-weight:600!important}
+#tlConfirm p,#apeConfirmDesc{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text-2);font-size:16px!important;line-height:1.6;margin:0 0 24px}
+#tlConfirm .btn-row,#apeConfirmModal .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#tlConfirm button,#apeConfirmModal button{min-height:46px;border:0;border-radius:8px;font-size:16px;font-weight:600;white-space:normal}
+#tlConfirm button:first-child,#apeConfirmModal button:first-child{background:var(--side-bg);color:var(--text)}
+#tlConfirm .primary,#apeConfirmModal .primary{background:#3e6ae1;color:white}
+#tlConfirm .danger,#apeConfirmModal .danger{background:#c63337;color:white}
+#apeConfirmModal{z-index:2000!important}
+.apeGuide{padding:16px 18px;margin:0 0 18px;border-radius:14px;background:var(--card-elev);font-size:14px;line-height:1.65;color:var(--text-2);overflow-wrap:anywhere}
+.apeGuide strong{display:block;color:var(--text);font-size:16px}
+.apeGuide details{border-top:1px solid var(--border);margin-top:10px;padding-top:8px}
+.apeGuide summary{cursor:pointer;color:var(--text);font-weight:600;padding:4px 0}
+.apeGuide p{margin:8px 0}
 </style>
 </head>
 <body>
@@ -695,7 +714,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
         <div class="brand-icon">TL</div>
         <div class="brand-meta">
           <div class="brand-title">TeslaLab</div>
-          <span class="brand-ver" id="appVerTag">v3.6.0-beta.3</span>
+          <span class="brand-ver" id="appVerTag">v3.6.0</span>
         </div>
       </div>
       <button class="side-toggle-btn" onclick="toggleSidebar()" title="收起侧栏">
@@ -764,7 +783,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
         <!-- 顶部 5 格实时状态条：AP 授权 + 当前 FSD 开关 + 4567 + 语音 + CarPlay/无损 -->
         <div class="kpi-strip">
           <div class="kpi-cell clickable" onclick="switchPage('fsd')" title="点击进入 APE / APEB 授权详情">
-            <div class="kpi-label"><span>AP 授权 (APE/APEB)</span><span style="color:var(--blue);">详情 ›</span></div>
+            <div class="kpi-label"><span>主备生效等级 (APE/APEB)</span><span style="color:var(--blue);">详情 ›</span></div>
             <div class="kpi-val mono" id="kpi-ape">读取中...</div>
           </div>
           <div class="kpi-cell clickable" onclick="switchPage('fsd')" title="当前 FEATURE_fullSelfDriving 开关状态">
@@ -792,16 +811,16 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
             <div>
               <div class="bento-eyebrow">AUTOPILOT &amp; FSD</div>
               <div class="card-head">
-                <div class="card-title">FSD 与 APE 授权<span class="ver-tag" id="ver-fsd_apply">v2.1.0</span></div>
+                <div class="card-title">FSD 与 APE 授权<span class="ver-tag" id="ver-fsd_apply">v2.1.1</span></div>
                 <span class="badge off" id="ov-fsd-badge"><span class="dot"></span>检测中</span>
               </div>
               <div class="card-desc" id="ov-fsd-desc">等待读取 DataValues 与 APE/APEB 实时授权...</div>
             </div>
             <div class="btn-row">
-              <button class="btn primary sm" onclick="applyFSD()">一键应用 FSD (免重启)</button>
-              <button class="btn sm" onclick="loadApeStatus(true)">刷新 APE</button>
-              <button class="btn sm" onclick="openApeTriggerConfirm()">触发获取 APE</button>
-              <button class="btn sm" onclick="switchPage('fsd')">完整 85 项 ›</button>
+              <button class="btn primary sm" onclick="applyFSD()">应用本地 FSD 配置</button>
+              <button class="btn sm" id="ovApeRefresh" onclick="loadApeStatus(true)">刷新 APE</button>
+              <button class="btn sm" onclick="openApeTriggerConfirm()">获取云端配置</button>
+              <button class="btn sm" onclick="switchPage('fsd')">查看主备与本地配置 ›</button>
             </div>
           </div>
 
@@ -845,7 +864,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
                 <div class="card-title">Apple Music 无损<span class="ver-tag" id="ver-am_native">v1.6.0</span></div>
                 <span class="badge off" id="ov-am-badge"><span class="dot"></span>检测中</span>
               </div>
-              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.6.0-beta.3 双语逐字歌词</div>
+              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.6.0 双语逐字歌词</div>
             </div>
             <div class="btn-row">
               <button class="btn primary sm" id="amPatchApplyBtn" onclick="applyAmNative(true)">应用补丁</button>
@@ -861,22 +880,36 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
             <div>
               <div class="bento-eyebrow">CARPLAY</div>
               <div class="card-head">
-                <div class="card-title">CarPlay · 200.11<span class="ver-tag" id="ver-carplay">v1.1.0-beta.3</span></div>
+                <div class="card-title">CarPlay · 200.11<span class="ver-tag" id="ver-carplay">v1.1.0</span></div>
                 <span class="badge off" id="ov-cp-badge"><span class="dot"></span>检测中</span>
               </div>
-              <div class="card-desc" id="ov-cp-desc">原生应用栏「CarPlay」图标 · 底部 Dock / 宽屏布局 / Tesla 车标设置</div>
+              <div class="card-desc" id="ov-cp-desc">支持 USB 有线与无线 CarPlay · 原生应用栏「CarPlay」图标 · 底部 Dock / 宽屏布局</div>
             </div>
             <div class="card-desc" id="cpChannels" aria-live="polite">正在读取 Wi-Fi 信道…</div>
             <div style="display:grid;gap:10px;margin:12px 0">
               <label><input type="checkbox" id="cpOpt_speed_hud" disabled onchange="saveCarplayOption(this)"> 全屏车速与 AP 状态</label>
               <label><input type="checkbox" id="cpOpt_wired" disabled onchange="saveCarplayOption(this)"> USB 有线优先</label>
               <label><input type="checkbox" id="cpOpt_media_card" disabled onchange="saveCarplayOption(this)"> 原车媒体卡片</label>
+              <label for="cpBt">CarPlay 蓝牙控制器</label>
+              <select id="cpBt" class="btn" disabled onchange="saveBtAdapter(this)">
+                <option value="auto">自动选择</option>
+                <option value="front">强制前排</option>
+                <option value="rear">强制后排</option>
+              </select>
+              <div class="card-desc" id="cpBtState"></div>
+              <div class="card-desc">选定的控制器不可用时，无线配对可能失败。可改回自动并重启 CarPlay。此项不改变扬声器位置。</div>
               <label><input type="checkbox" id="cpOpt_hfp" disabled onchange="saveCarplayOption(this)"> 自动切换蓝牙通话麦克风</label>
               <div class="card-desc">车速显示可即时切换。其余设置在下次启动 CarPlay 时生效。多台手机连接时建议关闭麦克风切换。</div>
             </div>
             <div class="cpScale">
               <label for="cpDpiRange">显示密度</label> <b id="cpDpiVal">默认</b>
-              <input id="cpDpiRange" style="width:100%;height:36px" type="range" min="80" max="180" value="132" oninput="onCpDpiInput(this.value)">
+              <input id="cpDpiRange" style="width:100%;height:36px" type="range" min="70" max="180" value="132" oninput="onCpDpiInput(this.value)">
+              <div class="card-desc" style="margin:4px 0 8px">图标偏大可先试 90，再试 70。低 DPI 可能改变分屏布局，实际缩放由 iPhone 决定。保存后重启 CarPlay 生效。</div>
+              <div class="card-desc" id="cpRuntimeDpi"></div>
+              <div class="btn-row">
+                <button class="btn sm" onclick="setCpDpiPreset(70)">70 DPI</button>
+                <button class="btn sm" onclick="setCpDpiPreset(90)">90 DPI</button>
+                <button class="btn sm" onclick="setCpDpiPreset(120)">120 DPI</button></div>
               <div class="btn-row">
                 <button class="btn sm" onclick="setCpDpiPreset(0)">恢复默认</button>
                 <button class="btn sm" onclick="applyCarplayDpi(false)">仅保存</button>
@@ -1194,11 +1227,24 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
               <span class="badge off" id="apeSyncBadge" style="margin-right:4px;"><span class="dot"></span>检测中</span>
               <button class="btn danger sm" disabled id="apeSyncBlockBtn" onclick="toggleApeSyncBlock()">屏蔽 FSD/APE 同步</button>
               <button class="btn sm" id="apeRefreshBtn" onclick="loadApeStatus(true)">刷新状态</button>
-              <button class="btn primary sm" id="apeTriggerBtn" onclick="openApeTriggerConfirm()">一键触发获取 (Mothership)</button>
+              <button class="btn primary sm" id="apeTriggerBtn" onclick="openApeTriggerConfirm()">获取云端配置</button>
             </div>
           </div>
+          <div class="apeGuide">
+            <strong id="apeVerdict" role="status">正在读取主备节点…</strong>
+            <div id="apeAdvice">请在停车并挂入 P 挡后核对。</div>
+            <details><summary>怎么判断 FSD 状态？</summary>
+              <p><b>先核对权益。</b>在 Tesla App 确认当前车辆的 FSD 权益有效。节点等级、本地配置和同步开关都不能代替官方授权。</p>
+              <p><b>再看主备。</b>以两个节点的生效等级（Effective）为准。永久配置是基础值，临时覆盖可能有到期时间。缺少生效等级时无法判断。</p>
+              <p><b>最后看本地配置。</b>主备均为 self-driving，车机入口仍缺失时，再核对车型、地区、固件和本地设置。保存前先备份，应用后回读并检查原车页面。</p>
+            </details>
+            <details><summary>刷新、云端获取和同步有什么区别？</summary>
+              <p><b>刷新状态</b>只读取主备节点，可能看到已发生的变化。<b>获取云端配置</b>会请求更新，可能从 self-driving 降为 enhanced。请求成功不代表等级恢复。</p>
+              <p><b>同步状态</b>表示同步服务是否运行，不能确认 FSD 权益。高级车载娱乐服务包不含 FSD，不保证恢复等级，无需反复购买。</p>
+            </details>
+          </div>
           <div id="apeSyncDetail" style="font-size:12.5px;color:var(--muted);margin:-6px 0 12px;">FSD/APE 同步服务状态检测中（service-shell / odin-engine）...</div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:12px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-bottom:12px;">
             <div class="ape-node-box">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
                 <div style="font-size:16px;font-weight:800;color:var(--text);">APE 主节点 <span class="mono" style="font-size:12.5px;color:var(--muted);font-weight:700;">192.168.90.103</span></div>
@@ -1214,18 +1260,19 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
               <div id="apeb-node-body" style="font-size:14px;line-height:1.75;color:var(--text-2);">点击「刷新状态」读取 APEB 实时授权信息...</div>
             </div>
           </div>
-          <div class="logbox" id="apeTriggerLog" style="max-height:180px;">尚未触发主动获取。点击「一键触发获取 (Mothership)」后将唤醒 AP 并向 APE / APEB 请求 /settings/update，在此展示原始返回并自动刷新上方状态。</div>
+          <div class="logbox" id="apeTriggerLog" style="max-height:180px;">尚未请求云端更新。获取后请核对两个节点的生效等级。</div>
         </div>
 
         <div class="card" style="margin-bottom:16px;">
           <div class="card-head">
-            <div class="card-title">已置顶 FSD / Feature 实时状态 <span id="fsdPinnedCount" style="font-size:13px;color:var(--muted);font-weight:400;"></span></div>
+            <div class="card-title">本地 FSD / Feature 配置 <span id="fsdPinnedCount" style="font-size:13px;color:var(--muted);font-weight:400;"></span></div>
             <div class="btn-row">
               <button class="btn sm" id="toggleAllFsdBtn" onclick="toggleAllFsdPanel()">全部下发选项 (85)</button>
-              <button class="btn primary sm" onclick="applyFSD()">一键应用 (DB+DV 免重启)</button>
+              <button class="btn primary sm" onclick="applyFSD()">应用本地配置</button>
               <button class="btn danger sm" onclick="restoreFSD()">还原 DB 备份</button>
             </div>
           </div>
+          <p class="card-desc">这里显示车机本地设置。下发会写入本地配置，不能改变官方权益。若主备等级不一致、离线或显示 enhanced，请先暂停下发并核实。</p>
           <table class="table">
             <thead><tr><th>DataValue Key</th><th>当前值</th><th>快捷操作</th></tr></thead>
             <tbody id="fsdTableBody"></tbody>
@@ -1513,7 +1560,15 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
     </footer>
   </main>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<dialog id="tlConfirm" aria-labelledby="tlConfirmTitle" aria-describedby="tlConfirmText">
+  <h2 id="tlConfirmTitle">确认操作</h2>
+  <p id="tlConfirmText"></p>
+  <div class="btn-row">
+    <button class="btn" id="tlDismiss" autofocus>取消</button>
+    <button class="btn primary" id="tlAccept">确认</button>
+  </div>
+</dialog>
 <div id="apeConfirmModal" style="display:none;position:fixed;inset:0;z-index:120;background:rgba(9,9,11,0.62);backdrop-filter:blur(6px);align-items:center;justify-content:center;padding:20px;" onclick="if(event.target===this)closeApeTriggerConfirm()">
   <div style="width:100%;max-width:520px;background:var(--card);border:1.5px solid var(--border-strong);border-radius:18px;padding:24px 26px;box-shadow:0 20px 50px rgba(0,0,0,0.35);">
     <div style="font-size:20px;font-weight:800;color:var(--text);margin-bottom:10px;" id="apeConfirmTitle">第 1 / 2 次确认：触发 APE/APEB 获取配置</div>
@@ -1594,7 +1649,7 @@ function switchPage(p) {
   document.querySelectorAll('.nav-item').forEach(x => x.classList.toggle('active', x.dataset.page === p));
   document.querySelectorAll('.page').forEach(x => x.classList.toggle('active', x.id === 'page-' + p));
   document.getElementById('pageTitle').textContent = pageTitles[p] || p;
-  if (p === 'fsd') loadApeStatus(false);
+  if (p === 'fsd' && !window._apeData) loadApeStatus(false);
   if (p === 'patches') srLoadStatus();
   if (p === 'services') loadSVList();
   if (p === 'terminal') loadTermHist();
@@ -1606,6 +1661,34 @@ document.querySelectorAll('.nav-item').forEach(el => {
   el.addEventListener('click', () => switchPage(el.dataset.page));
 });
 
+function askTesla(message, title='确认操作', action='确认', notice=false) {
+  const dialog=document.getElementById('tlConfirm');
+  if (dialog.open || dialog.onclose || window._apeConfirmStep) return Promise.resolve(false);
+  const accept=document.getElementById('tlAccept');
+  const cancel=document.getElementById('tlDismiss');
+  document.getElementById('tlConfirmTitle').textContent=title;
+  accept.textContent=action;
+  cancel.style.display=notice?'none':'';
+  accept.style.gridColumn=notice?'1 / -1':'';
+  document.getElementById('tlConfirmText').textContent=String(message);
+  accept.className=/清空|删除|卸载|彻底清理/.test(message)?'btn danger':'btn primary';
+  return new Promise(resolve=>{
+    dialog.returnValue='';
+    dialog.onclose=()=>{dialog.onclose=null; resolve(dialog.returnValue==='accept');};
+    cancel.onclick=()=>dialog.close('cancel');
+    accept.onclick=()=>dialog.close('accept');
+    dialog.onclick=e=>{
+      if(e.target!==dialog)return;
+      const r=dialog.getBoundingClientRect();
+      if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close('cancel');
+    };
+    dialog.showModal();
+    (notice?accept:cancel).focus();
+  });
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && window._apeConfirmStep) closeApeTriggerConfirm();
+});
 function _toastColor(msg, hint) {
   if (hint && /^#[0-9a-fA-F]{6}$/.test(hint)) return hint;
   const s = String(msg || '');
@@ -1616,27 +1699,36 @@ function _toastColor(msg, hint) {
 }
 
 let _lastPopupMsg = '', _lastPopupAt = 0;
-function _pushNativePopup(msg, color) {
+async function _pushNativePopup(msg, color) {
   const text = String(msg || '').trim();
   if (!text) return;
   const now = Date.now();
-  if (text === _lastPopupMsg && now - _lastPopupAt < 1500) return;
+  if (text === _lastPopupMsg && now - _lastPopupAt < 1500) return true;
   _lastPopupMsg = text;
   _lastPopupAt = now;
   try {
-    fetch('/api/toolbox', {
+    const res=await fetch('/api/toolbox', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'popup', msg: text.slice(0, 160), color })
-    }).catch(() => {});
-  } catch {}
+    });
+    return res.ok && !!(await res.json()).ok;
+  } catch { return false; }
 }
 
-function toast(msg, opts) {
+let toastSeq=0;
+async function toast(msg, opts) {
   const t = document.getElementById('toast');
   if (!t) return;
   const opt = (typeof opts === 'string') ? { color: opts } : (opts || {});
   const color = _toastColor(msg, opt.color);
+  const seq=++toastSeq;
+  t.style.display='none';
+  clearTimeout(window._tt);
+  if (!opt.skipPopup) {
+    const shown=await Promise.race([_pushNativePopup(msg,color),new Promise(r=>setTimeout(()=>r(false),1800))]);
+    if (seq!==toastSeq || (shown && /Tesla/i.test(navigator.userAgent) && String(msg).length<=160)) return;
+  }
   t.innerHTML = '';
   const dot = document.createElement('span');
   dot.className = 'toast-dot';
@@ -1648,7 +1740,7 @@ function toast(msg, opts) {
   t.style.display = 'flex';
   clearTimeout(window._tt);
   window._tt = setTimeout(() => { t.style.display = 'none'; }, opt.duration || 3400);
-  if (!opt.skipPopup) _pushNativePopup(msg, color);
+
 }
 
 function logAction(msg) {
@@ -1768,7 +1860,7 @@ async function refreshStatus(manual = true) {
     }
     const cntEl = document.getElementById('fsdPinnedCount');
     if (cntEl) cntEl.textContent = '(已置顶 ' + window._pinnedFsdKeys.length + ' / ' + totalFsdOpts + ')';
-    setBadge('ov-fsd-badge', fsd.active, fsd.active ? 'FSD 已激活' : '未激活');
+    setBadge('ov-fsd-badge', fsd.active, fsd.active ? '本地开关已开启' : '本地开关待核对');
     window._lastFsdOvDvs = ovDvs;
     updateOverviewFsdDesc();
 
@@ -1985,6 +2077,12 @@ async function refreshStatus(manual = true) {
         el.disabled=!!window.cpOptionSaving;
       }
     }
+    const bt=document.getElementById('cpBt');
+    if(bt && !bt.dataset.saving && document.activeElement!==bt) {
+      bt.value=bt.dataset.saved=cp.bt_adapter||'auto';
+      bt.disabled=false;
+    }
+    document.getElementById('cpBtState').textContent='最近选用的控制器 · '+({front:'前排',rear:'后排'}[cp.bt_last]||'未检测到');
     const cpOn = !!cp.running;
     const labels={ready:'服务就绪',starting:'启动中',stopping:'停止中',stopped:'已停止',degraded:'未完全就绪',configuring:'配置中'};
     setBadge('ov-cp-badge',!!cp.ready,labels[cp.phase]||'状态未知');
@@ -1993,13 +2091,17 @@ async function refreshStatus(manual = true) {
     const radio=cp.channels||{};
     const radioLabel={wifiOff:'Wi-Fi 已关闭',apOff:'热点已关闭',recovering:'热点恢复中',same:'同信道',waiting:'异信道 · 等待原厂协调',different:'持续异信道',unknown:'数据不足'};
     document.getElementById('cpChannels').textContent='Wi-Fi '+(radio.sta||'—')+(radio.frequency?' ('+radio.frequency+' MHz)':'')+' · 热点 '+(radio.sap||'—')+' · '+(radioLabel[radio.state]||'数据不足');
+    const density=Number(cp.phoneDpi);
+    document.getElementById('cpRuntimeDpi').textContent=cp.ready && density
+      ? '接收端 '+density+' DPI · 1920 × 1080 · 上报尺寸约 '+Math.round(1920*25.4/density)+' × '+Math.round(1080*25.4/density)+' mm'
+      : '接收端参数待确认';
     if (!window._cpDpiDirty) {
       const dpiNum = Math.min(180,Number(cp.dpi || (!cp.hasDpiFile && cp.phoneDpi) || 0));
       window._cpDpiTarget = dpiNum;
       const rng = document.getElementById('cpDpiRange');
       const val = document.getElementById('cpDpiVal');
       if(rng)rng.value=String(dpiNum||132);
-      if (val) val.textContent = dpiNum >= 80 ? (dpiNum + ' DPI') : '默认';
+      if (val) val.textContent = dpiNum >= 70 ? (dpiNum + ' DPI') : '默认';
     }
     const cpStart = document.getElementById('cpStartBtn');
     const cpStop = document.getElementById('cpStopBtn');
@@ -2178,7 +2280,7 @@ async function applyDashcamLimit() {
 }
 
 async function restoreDashcamLimit() {
-  if (!confirm('确认还原行车记录仪原厂 1 天 (1440m) 上限？')) return;
+  if (!await askTesla('确认还原行车记录仪原厂 1 天 (1440m) 上限？')) return;
   const r = await api('/api/dashcam/restore', {});
   logAction('还原行车记录仪原厂: ' + (r.ok ? '成功' : ('失败 ' + r.error)));
   toast(r.ok ? '已还原原厂 1440m' : ('失败: ' + (r.error || '')));
@@ -2204,7 +2306,7 @@ async function applyGrokDoubao() {
 }
 
 async function restoreGrokDoubao() {
-  if (!confirm('确认还原原厂 car-assist（关闭 Grok 豆包桥接）？')) return;
+  if (!await askTesla('确认还原原厂 car-assist（关闭 Grok 豆包桥接）？')) return;
   toast('正在还原原厂 car-assist...');
   const r = await api('/api/grok_doubao/restore', {});
   logAction('Grok 豆包桥接还原: ' + (r.ok ? '成功' : ('失败 ' + r.error)) + '\n' + (r.output || ''));
@@ -2453,7 +2555,7 @@ function setAmWidthPreset(v) {
   if (wv) wv.textContent = v + ' px';
 }
 async function applyAmNative(restart) {
-  if (restart && !confirm('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.6.0-beta.3 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
+  if (restart && !await askTesla('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.6.0 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
   toast('正在应用 Apple Music 原生补丁...');
   const r = await api('/api/am_native/apply', { restart, cardWidth:Number(document.getElementById('amWidth').value) });
   logAction('Apple Music 原生补丁: ' + (r.ok ? '成功' : ('失败 ' + r.error)) + '\n' + (r.output || ''));
@@ -2462,7 +2564,7 @@ async function applyAmNative(restart) {
 }
 
 async function restoreAmNative(restart) {
-  if (restart && !confirm('确认关闭歌词总开关、还原媒体原生资源并重启 QtCar？保留单项偏好和网页文件。')) return;
+  if (restart && !await askTesla('确认关闭歌词总开关、还原媒体原生资源并重启 QtCar？保留单项偏好和网页文件。')) return;
   toast('正在还原 Apple Music 原生补丁...');
   const r = await api('/api/am_native/restore', { restart });
   logAction('还原 Apple Music 原生补丁: ' + (r.ok ? '成功' : ('失败 ' + r.error)) + '\n' + (r.output || ''));
@@ -2471,7 +2573,7 @@ async function restoreAmNative(restart) {
 }
 
 async function applyRegionUnlock(restart) {
-  if (restart && !confirm('将对 libQtCarGUI / libQtCarVAPI / QtCarServer 写入 21 处地区解锁补丁（含自动换挡、召唤距离 1000m+伪装车机定位、App 实时摄像头与行车记录仪，XPIN=1 白名单，原厂分区零改动）并重启 qtcar-carserver / qtcar-vehicle / QtCar，确认继续？')) return;
+  if (restart && !await askTesla('将对 libQtCarGUI / libQtCarVAPI / QtCarServer 写入 21 处地区解锁补丁（含自动换挡、召唤距离 1000m+伪装车机定位、App 实时摄像头与行车记录仪，XPIN=1 白名单，原厂分区零改动）并重启 qtcar-carserver / qtcar-vehicle / QtCar，确认继续？')) return;
   toast('正在应用 21 处地区解锁补丁...');
   const r = await api('/api/region_unlock/apply', { restart });
   logAction('地区功能解锁: ' + (r.ok ? '成功' : ('失败 ' + r.error)) + '\n' + (r.output || ''));
@@ -2480,7 +2582,7 @@ async function applyRegionUnlock(restart) {
 }
 
 async function restoreRegionUnlock(restart) {
-  if (restart && !confirm('确认卸载 SO 补丁并重启 QtCar 恢复原厂？')) return;
+  if (restart && !await askTesla('确认卸载 SO 补丁并重启 QtCar 恢复原厂？')) return;
   toast('正在还原原厂 SO...');
   const r = await api('/api/region_unlock/restore', { restart });
   logAction('还原原厂 SO: ' + (r.ok ? '成功' : ('失败 ' + r.error)) + '\n' + (r.output || ''));
@@ -2489,7 +2591,7 @@ async function restoreRegionUnlock(restart) {
 }
 
 async function clearFcStats() {
-  if (!confirm('确认清空 4567 累计拦截次数与历史明细？')) return;
+  if (!await askTesla('确认清空 4567 累计拦截次数与历史明细？')) return;
   const r = await api('/api/fc_proxy/clear_stats', {});
   toast(r.ok ? '已清空拦截记录' : '清空失败');
   refreshStatus();
@@ -2510,17 +2612,16 @@ function renderApeNode(prefix, node) {
   if (!node || !node.online) {
     badge.className = 'badge off';
     badge.innerHTML = '<span class="dot"></span>离线 / 休眠';
-    body.innerHTML = '<span class="muted">节点未响应 :8901/status（AP 休眠时可点右上角「一键触发获取」自动唤醒）。</span>';
+    body.innerHTML = '<span class="muted">节点未响应。请检查网络和休眠状态，稍后重读。</span>';
     return;
   }
-  const eff = String(node.effective || node.permanent || 'UNKNOWN');
-  const effUpper = eff.toUpperCase();
-  const isFsd = effUpper.includes('SELF') || effUpper === '4';
-  const isEap = effUpper.includes('ENHANCED') || effUpper === '3';
+  const eff = apeLevel(node);
+  const isFsd = eff==='self-driving';
+  const isEap = eff==='enhanced';
   badge.className = 'badge ' + (isFsd ? 'on' : (isEap ? 'warn' : 'off'));
   badge.innerHTML = '<span class="dot"></span>' + escHtml(eff);
   const fmtExp = (s, raw) => {
-    if (!s && !raw) return '无 / 永久';
+    if (!s && !raw) return '未提供';
     let extra = '';
     if (raw) {
       const n = /^\d{9,13}$/.test(String(raw)) ? (String(raw).length >= 13 ? Number(raw) : Number(raw) * 1000) : Date.parse(raw);
@@ -2543,24 +2644,51 @@ function renderApeNode(prefix, node) {
     (node.free_miles ? rowHtml('FreeMiles', node.free_miles) : '');
 }
 
+function apeLevel(n) {
+  if (!n) return '未知';
+  if (!n.online) return '离线';
+  const v=String(n.effective ?? '').trim().toLowerCase();
+  if (['self-driving','self_driving','self driving','4'].includes(v)) return 'self-driving';
+  if (v==='3') return 'enhanced';
+  return v || '未报告';
+}
+
+function apeSummary(d) {
+  const a=apeLevel(d?.nodes?.ape), b=apeLevel(d?.nodes?.apeb);
+  const pair='APE 主节点 '+a+' · APEB 备节点 '+b;
+  const full=a===b && a==='self-driving' && d?.ok!==false;
+  const lower=a===b && a==='enhanced' && d?.ok!==false;
+  let title='暂无法确认主备等级', advice='请检查网络、配置来源和覆盖到期时间。暂缓下发本地配置，稍后重新读取。';
+  if (full) {
+    title='主备均为 self-driving';
+    advice='两个节点均报告 FSD 等级。请核对 Tesla App 权益和本地配置，实际可用性以原车显示为准。';
+  } else if (lower) {
+    title='主备均为 enhanced（EAP）';
+    advice='若此前为 self-driving，可能已降级。请先核实官方权益和云端配置，仅凭 enhanced 无法确定原因。';
+  } else if (a!==b && [a,b].every(x=>['self-driving','enhanced'].includes(x))) title='主备生效等级不一致';
+  if (d?.ok===false) title='读取失败，无法确认当前等级';
+  return {a,b,pair,full,lower,title,advice};
+}
+
+function apeWarning(cloud) {
+  const d=window._apeData;
+  const {a,b,pair}=apeSummary(d);
+  const lines=[d ? '上次读取 · '+pair : '尚未取得主备生效等级。'];
+  if ([a,b].includes('enhanced'))
+    lines.push('是否已做过「9.9」套餐操作（¥9.99/月高级车载娱乐服务包）？这一步可跳过，套餐不含 FSD，也不保证恢复。无需为刷新而购买。');
+  if (cloud) lines.push('本次会请求云端更新。当前为 self-driving 时，更新后可能降为 enhanced。请确认车辆已停稳并挂入 P 挡。');
+  else lines.push('如果当前是 self-driving，刷新后可能看到等级已降为 enhanced。本次只读取节点，不主动拉取云端配置。是否刷新？');
+  return lines.join('\n\n');
+}
+
 function updateOverviewFsdDesc() {
-  const el = document.getElementById('ov-fsd-desc');
+  const el=document.getElementById('ov-fsd-desc');
   if (!el) return;
-  const ovDvs = window._lastFsdOvDvs || {};
-  const ape = window._apeData || {};
-  const a = ape.nodes && ape.nodes.ape;
-  const b = ape.nodes && ape.nodes.apeb;
-  const aTxt = a ? (a.online ? ((a.effective || a.permanent || 'ONLINE') + (a.expiry ? (' · 止 ' + a.expiry) : '')) : '离线/休眠') : '读取中';
-  const bTxt = b ? (b.online ? ((b.effective || b.permanent || 'ONLINE') + (b.expiry ? (' · 止 ' + b.expiry) : '')) : '离线/休眠') : '读取中';
-  const trig = (a && (a.mothership_update || a.manual_update)) || '-';
-  el.textContent =
-    'APE 主节点:' + aTxt +
-    ' | APEB 备节点:' + bTxt +
-    ' | 硬件与源:HW' + (ape.dashw || '-') + ' / ' + (ape.config_source || '-') +
-    ' | 最近触发:' + trig +
-    ' | fullSelfDriving:' + (ovDvs.FEATURE_fullSelfDriving || '-') +
-    ' | regionOverride:' + (ovDvs.FEATURE_euFsdAllowRegionOverride || '-') +
-    ' | 国家白名单:' + (ovDvs.FEATURE_euFsdAllowedCountryCodes || '-');
+  const d=window._apeData;
+  const {a,b,title}=apeSummary(d);
+  el.textContent='主节点:'+(d?a:'读取中')+' | 备节点:'+(d?b:'读取中')+
+    ' | 生效等级:'+(d?title:'读取中')+' | 上次读取:'+(d?.checked_at||'—')+
+    ' | 操作说明:刷新只读，云端获取可能改变等级。请另行核对官方权益。';
 }
 
 function renderApeStatusData(d) {
@@ -2570,20 +2698,15 @@ function renderApeStatusData(d) {
   const tag = document.getElementById('apeMetaTag');
   const desc = document.getElementById('apeMetaDesc');
   if (tag) tag.textContent = 'HW' + (d.dashw || '-') + ' · Source: ' + (d.config_source || '-');
-  if (desc) desc.textContent = '最近刷新：' + (d.checked_at || '-') + ' · 主/备 AP 节点实时读取自 http://ape:8901 与 http://ape-b:8901';
+  if (desc) desc.textContent = '上次读取：' + (d.checked_at || '-') + ' · 主备生效等级以本次节点回读为准';
   renderApeNode('ape', d.nodes && d.nodes.ape);
   renderApeNode('apeb', d.nodes && d.nodes.apeb);
-  const kpiApe = document.getElementById('kpi-ape');
-  if (kpiApe) {
-    const a = d.nodes && d.nodes.ape;
-    const b = d.nodes && d.nodes.apeb;
-    const aEff = a && a.online ? (a.effective || a.permanent || 'ONLINE') : '离线';
-    const bEff = b && b.online ? (b.effective || b.permanent || 'ONLINE') : '离线';
-    const txt = (aEff === bEff) ? aEff : ('A:' + aEff + ' / B:' + bEff);
-    const up = txt.toUpperCase();
-    kpiApe.textContent = txt;
-    kpiApe.className = 'kpi-val mono' + (up.includes('SELF') ? ' ok' : (up.includes('ENHANCED') ? ' warn' : ''));
-  }
+  const summary=apeSummary(d);
+  document.getElementById('apeVerdict').textContent=summary.title;
+  document.getElementById('apeAdvice').textContent=summary.advice;
+  const kpi=document.getElementById('kpi-ape');
+  kpi.textContent=summary.full?'self-driving':summary.lower?'enhanced':summary.title;
+  kpi.className='kpi-val mono'+(summary.full?' ok':' warn');
 }
 
 function renderApeSyncState(d) {
@@ -2640,7 +2763,7 @@ async function toggleApeSyncBlock() {
   const tip = toUnblock
     ? '将执行 sv start service-shell 与 sv start odin-engine，恢复 FSD/APE 同步，确认继续？'
     : '将执行 sv stop service-shell 与 sv stop odin-engine，屏蔽 FSD/APE 同步，确认继续？';
-  if (!confirm(tip)) return;
+  if (!await askTesla(tip)) return;
   syncPending=true;
   ++syncSeq;
   const btn=document.getElementById('apeSyncBlockBtn');
@@ -2656,24 +2779,37 @@ async function toggleApeSyncBlock() {
   toast(toUnblock?'已恢复同步服务':'同步服务已停止');
 }
 
+let apeReading=false;
 async function loadApeStatus(manual) {
-  const btn = document.getElementById('apeRefreshBtn');
-  if (btn) { btn.disabled = true; btn.textContent = '刷新中...'; }
-  loadApeSyncStatus();
+  if (apeReading || window._updatingApe) return;
+  apeReading=true;
+  const buttons=['ovApeRefresh','apeRefreshBtn'].map(id=>document.getElementById(id));
+  const labels=buttons.map(b=>b.textContent);
   try {
-    const r = await api('/api/fsd/ape/status');
+    if (manual && !await askTesla(apeWarning(false),'刷新 APE 状态？','确认刷新')) return;
+    buttons.forEach(b=>{b.disabled=true;b.textContent='读取中…'});
+    loadApeSyncStatus();
+    const before=apeSummary(window._apeData);
+    const r=await api('/api/fsd/ape/status');
+    if (!r?.ok) throw new Error(r?.error || '节点读取失败');
     renderApeStatusData(r);
-    if (manual) toast(r.ok ? '已刷新 APE / APEB 状态' : ('读取失败: ' + (r.error || '')));
+    const result=apeSummary(r);
+    const recovered=result.full && [before.a,before.b].includes('enhanced');
+    const title=recovered?'已恢复 · '+result.title:result.title;
+    if (manual) await askTesla(result.pair+'\n\n'+result.advice,title,'知道了',true);
   } catch (e) {
-    if (manual) toast('读取 APE 状态异常: ' + e.message);
+    renderApeStatusData({ok:false});
+    if (manual) toast('读取 APE 状态失败，未确认生效等级。');
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '刷新状态'; }
+    apeReading=false;
+    buttons.forEach((b,i)=>{b.disabled=false;b.textContent=labels[i]});
   }
 }
 
 window._apeConfirmStep = 0;
 
 function openApeTriggerConfirm() {
+  if (apeReading || document.getElementById('tlConfirm').open) { toast('请等待本次读取或确认结束'); return; }
   if (window._updatingApe) { toast('正在触发获取中，请稍候...'); return; }
   window._apeConfirmStep = 1;
   const modal = document.getElementById('apeConfirmModal');
@@ -2681,12 +2817,12 @@ function openApeTriggerConfirm() {
   const desc = document.getElementById('apeConfirmDesc');
   const nextBtn = document.getElementById('apeConfirmNextBtn');
   if (title) title.textContent = '第 1 / 2 次确认：触发 APE/APEB 获取配置';
-  if (desc) desc.innerHTML = '此操作将唤醒 AP 并向 <span class="mono">APE</span> 与 <span class="mono">APEB</span> 发送 <span class="mono">/settings/update</span> 请求，主动从 Mothership 拉取最新智驾授权配置。<br><br>为防止误触，请完成两次确认。';
+  if (desc) desc.textContent=apeWarning(true);
   if (nextBtn) {
     nextBtn.className = 'btn primary';
     nextBtn.textContent = '第 1 次确认：继续';
   }
-  if (modal) modal.style.display = 'flex';
+  if (modal) { modal.style.display = 'flex'; modal.querySelector('button').focus(); }
 }
 
 function closeApeTriggerConfirm() {
@@ -2702,7 +2838,7 @@ function advanceApeTriggerConfirm() {
     const desc = document.getElementById('apeConfirmDesc');
     const nextBtn = document.getElementById('apeConfirmNextBtn');
     if (title) title.textContent = '第 2 / 2 次最终确认：立即执行？';
-    if (desc) desc.innerHTML = '<strong style="color:#d93025;">请再次确认！</strong> 点击下方红色按钮后，将立即唤醒 AP 并向 <span class="mono">ape:8901</span> 与 <span class="mono">ape-b:8901</span> 触发 <span class="mono">/settings/update</span>。';
+    if (desc) desc.textContent='即将唤醒 AP 并要求主备节点获取云端配置。self-driving 可能降为 enhanced，触发成功不代表等级恢复。确认继续？';
     if (nextBtn) {
       nextBtn.className = 'btn danger';
       nextBtn.textContent = '第 2 次确认：立即触发获取';
@@ -2725,7 +2861,7 @@ async function triggerApeUpdate() {
   toast('正在唤醒 AP 并触发 Mothership 配置获取...');
   try {
     const r = await api('/api/fsd/ape/update', {});
-    if (r.status) renderApeStatusData(r.status);
+    renderApeStatusData(r.status || {ok:false});
     const lines = [];
     lines.push('[' + (r.triggered_at || new Date().toLocaleTimeString()) + '] 触发完成：' + (r.ok ? '成功' : '部分/全部失败'));
     if (r.wake) lines.push('[WAKE] ' + r.wake);
@@ -2741,13 +2877,15 @@ async function triggerApeUpdate() {
     const text = lines.join('\n');
     if (logEl) logEl.textContent = text;
     logAction('APE/APEB 触发获取:\n' + text);
-    toast(r.ok ? 'APE/APEB 触发完成，已刷新最新状态' : ('触发失败: ' + (r.error || '请查看返回详情')));
+    const result=apeSummary(r.status);
+    if (r.status?.ok) await askTesla(result.pair+'\n\n'+result.advice,(r.ok?'获取后回读 · ':'请求部分失败 · ')+result.title,'知道了',true);
+    else toast('未能确认主备生效等级，请稍后刷新状态。');
   } catch (e) {
     if (logEl) logEl.textContent = '触发异常: ' + e.message;
     toast('触发异常: ' + e.message);
   } finally {
     window._updatingApe = false;
-    if (btn) { btn.disabled = false; btn.textContent = '一键触发获取 (Mothership)'; }
+    if (btn) { btn.disabled = false; btn.textContent = '获取云端配置'; }
   }
 }
 
@@ -2774,7 +2912,7 @@ async function applyFSD() {
 }
 
 async function restoreFSD() {
-  if (!confirm('确认还原 QtCarSettings.db.bak 备份？')) return;
+  if (!await askTesla('确认还原 QtCarSettings.db.bak 备份？')) return;
   const r = await api('/api/fsd/restore', {});
   logAction('还原 DB: ' + (r.ok ? '成功' : r.error));
   toast(r.ok ? '已还原备份库' : ('失败: ' + r.error));
@@ -2958,7 +3096,7 @@ async function stopCap() {
 }
 
 async function deleteCap(name) {
-  if (!confirm('确认删除抓包文件 ' + name + '？')) return;
+  if (!await askTesla('确认删除抓包文件 ' + name + '？')) return;
   const r = await api('/api/cap/delete', { name });
   logAction('删除抓包文件 ' + name + ': ' + (r.ok ? '已删除' : ('失败 ' + (r.error || ''))));
   toast(r.ok ? ('已删除 ' + name) : ('删除失败: ' + (r.error || '')));
@@ -2966,7 +3104,7 @@ async function deleteCap(name) {
 }
 
 async function cleanCap() {
-  if (!confirm('确认删除 /home/tesla/cap_*.pcap* 所有抓包文件？')) return;
+  if (!await askTesla('确认删除 /home/tesla/cap_*.pcap* 所有抓包文件？')) return;
   const r = await api('/api/cap/clean', {});
   toast(r.ok ? ('已清理 ' + r.removed + ' 个文件') : r.error);
   refreshStatus();
@@ -3132,10 +3270,10 @@ function setCpDpiPreset(n) {
   const rng = document.getElementById('cpDpiRange');
   const val = document.getElementById('cpDpiVal');
   if(rng)rng.value=String(n||132);
-  if (val) val.textContent = n >= 80 ? (n + ' DPI') : '默认';
+  if (val) val.textContent = n >= 70 ? (n + ' DPI') : '默认';
 }
 async function applyCarplayDpi(restart) {
-  if(restart&&!confirm('重启 CarPlay 会中断连接并可能重载车机界面，请确认已停稳挂 P 挡。'))return;
+  if(restart&&!await askTesla('重启 CarPlay 会中断连接并可能重载车机界面，请确认已停稳挂 P 挡。'))return;
   const dpi = Number(window._cpDpiTarget || 0);
   const btn = document.getElementById('cpDpiApplyBtn');
   if (btn) { btn.disabled = true; btn.textContent = restart ? '保存并重启中...' : '保存中...'; }
@@ -3154,6 +3292,25 @@ async function applyCarplayDpi(restart) {
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '保存并重启 CarPlay'; }
     setTimeout(refreshStatus, 1200);
+  }
+}
+
+async function saveBtAdapter(el) {
+  const value=el.value;
+  el.disabled=true;
+  el.dataset.saving='1';
+  try {
+    const r=await api('/api/carplay/preference',{key:'bt_adapter',value});
+    if(!r.ok) throw new Error(r.error||'保存失败');
+    el.dataset.saved=value;
+    toast('蓝牙控制器已保存，下次启动 CarPlay 时生效');
+  } catch(e) {
+    el.value=el.dataset.saved||'auto';
+    toast('蓝牙设置失败，'+e.message);
+  } finally {
+    delete el.dataset.saving;
+    el.disabled=false;
+    refreshStatus(false);
   }
 }
 
@@ -3179,7 +3336,7 @@ async function saveCarplayOption(el) {
 }
 
 async function carplayAction(action) {
-  if(action==='start'&&!confirm('启动过程可能重载车机界面，请确认已停稳挂 P 挡。'))return;
+  if(action==='start'&&!await askTesla('启动过程可能重载车机界面，请确认已停稳挂 P 挡。'))return;
   toast(action === 'start' ? '正在启动CarPlay...' : '正在停止CarPlay...');
   const r = await api('/api/carplay/' + action, {}).catch(e=>({ok:false,error:e.message}));
   logAction('carplay ' + action + ': ' + (r.ok ? 'OK' : r.error) + '\n' + (r.output || ''));
@@ -3445,8 +3602,8 @@ async function watchTsInstall(start=false) {
     if(refresh) { btn.textContent='正在刷新状态'; refreshStatus(true); }
   }
 }
-function installTailscale() {
-  if(!tsWatching && confirm('下载并校验约 39 MB 的 Tailscale 组件？启动服务后如已配置密钥将检查 SSH。')) return watchTsInstall(true);
+async function installTailscale() {
+  if(!tsWatching && await askTesla('下载并校验约 39 MB 的 Tailscale 组件？启动服务后如已配置密钥将检查 SSH。')) return watchTsInstall(true);
 }
 
 async function loadTsQrInfo(forceToast) {
@@ -3512,7 +3669,7 @@ async function onVncProfileChange() {
   refreshStatus();
 }
 async function restartQtCar() {
-  if (!confirm('确认重启 QtCar 中控 UI？屏幕会短暂黑屏。')) return;
+  if (!await askTesla('确认重启 QtCar 中控 UI？屏幕会短暂黑屏。')) return;
   await svcAction('qtcar', 'restart');
 }
 
@@ -3634,7 +3791,7 @@ function execTermHist(idx) {
 }
 
 async function clearTermHist() {
-  if (!confirm('确认清空所有历史命令？')) return;
+  if (!await askTesla('确认清空所有历史命令？')) return;
   const r = await api('/api/term/history', { clear: true });
   if (r.ok) {
     window._termHist = [];
@@ -3878,7 +4035,7 @@ const art=(kind,color)=>'<svg class="art" viewBox="0 0 300 200" fill="none">'+(k
 Array.from({length:39},(_,i)=>{let x=i*7.6,h=(6+Math.abs(Math.sin(i*.39))*47+Math.sin(i*1.7)*8)*Math.sin(i/39*Math.PI);return '<path d="M'+x+' '+(100-h)+'v'+(h*2)+'" stroke="'+color+'" stroke-width="4.8" stroke-linecap="round" opacity="'+(.32+.65*Math.sin(i/39*Math.PI))+'"/>'}).join(''))+'</svg>'
 
   const modules=[
-    ['gd','AI 语音',9],['cp','无线 CarPlay',11],['am','无损音频',10],
+    ['gd','AI 语音',9],['cp','CarPlay（有线/无线）',11],['am','无损音频',10],
     ['fsd','FSD 与 APE',1],['fcp','防降级保护',12],['ru','地区与 Preload',2],['dc','行车记录仪',13],
     ['sys','系统与服务',5],['cap','网络抓包',3],['qs','快捷终端',4],['ssh','SSH 与 VPN',14]
   ];
@@ -4021,6 +4178,7 @@ Array.from({length:39},(_,i)=>{let x=i*7.6,h=(6+Math.abs(Math.sin(i*.39))*47+Mat
   pane.onclick=e=>{if(e.target===pane)close()};
   compact.addListener(close);
   document.addEventListener('keydown',e=>{
+    if(byId('tlConfirm')?.open || byId('apeConfirmModal')?.style.display==='flex') return;
     if(e.key==='Escape'){
       if(byId('slideDrawerMask').classList.contains('open'))closeSlideDrawer();
       else close();
@@ -4051,7 +4209,7 @@ async function srLoadStatus() {
 }
 async function srAction(act) {
   const label = act === 'apply' ? '启用 SR 显示增强（需 P 档，会重启 apviz 约 2 秒）' : '恢复原厂 SR 显示（需 P 档，会重启 apviz）';
-  if (!confirm(`确认${label}？`)) return;
+  if (!await askTesla(`确认${label}？`)) return;
   toast(act === 'apply' ? '正在校验基线并应用 SR 增强...' : '正在恢复原厂 SR...');
   try {
     const d = await api('/api/sr_enhance', { action: act });
@@ -4145,8 +4303,8 @@ function tbSaveOta() {
     ota_auto_clean: document.getElementById('tbOtaAutoClean').checked
   }, 'OTA 三层拦截策略已应用');
 }
-function tbCheckOta() {
-  if (!confirm('确认清理 zen-updater 握手缓存并重启请求最新更新？（仅限 P 档且未开启拦截）')) return;
+async function tbCheckOta() {
+  if (!await askTesla('确认清理 zen-updater 握手缓存并重启请求最新更新？（仅限 P 档且未开启拦截）')) return;
   toast('正在重启 zen-updater 请求最新握手...');
   tbPost({ action: 'ota_check' }).then(d => {
     if (d.ok) {
@@ -4155,8 +4313,8 @@ function tbCheckOta() {
     }
   });
 }
-function tbCleanOta(target) {
-  if (!confirm(`确认彻底清理 ${target} OTA 更新？（停用 zen-updater、删除暂存/说明/手册、重置更新状态、作废非活动槽位头；仅限 P 档且非刷写中）`)) return;
+async function tbCleanOta(target) {
+  if (!await askTesla(`确认彻底清理 ${target} OTA 更新？（停用 zen-updater、删除暂存/说明/手册、重置更新状态、作废非活动槽位头；仅限 P 档且非刷写中）`)) return;
   tbPost({ action: 'ota_clean', target }).then(d => {
     if (d.ok) {
       const bankNote = d.wiped_bank && !String(d.wiped_bank).startsWith('already_clean:') ? `，已作废 ${d.wiped_bank}` : '';
@@ -4166,20 +4324,20 @@ function tbCleanOta(target) {
     }
   });
 }
-function tbSetMode(key, val) {
-  if (key === 'GUI_factoryMode' && val && !confirm('确定开启工厂模式？')) return;
+async function tbSetMode(key, val) {
+  if (key === 'GUI_factoryMode' && val && !await askTesla('确定开启工厂模式？')) return;
   tbPost({ action: 'mode_set', key, val }, `${key} 已更新`);
 }
 function tbTogglePersist(en) {
   tbPost({ action: 'mode_persist', enabled: !!en }, en ? '已开启自动维持' : '已关闭自动维持');
 }
-function tbSafeReset() {
-  if (!confirm('确认一键恢复原厂安全态？（退出工程/服务/工厂/副驾娱乐模式）')) return;
+async function tbSafeReset() {
+  if (!await askTesla('确认一键恢复原厂安全态？（退出工程/服务/工厂/副驾娱乐模式）')) return;
   tbPost({ action: 'mode_safe_reset' }).then(d => { if (d.ok) { toast('已恢复原厂安全态'); tbLoadStatus(); } });
 }
-function tbTogglePassengerPlay() {
+async function tbTogglePassengerPlay() {
   const cur = !!(tbState && tbState.state && tbState.state.passenger_play);
-  if (!cur && !confirm('确认开启副驾行车娱乐模式？行车中前排视频有安全风险，仅建议副驾/演示使用。')) return;
+  if (!cur && !await askTesla('确认开启副驾行车娱乐模式？行车中前排视频有安全风险，仅建议副驾/演示使用。')) return;
   tbPost({ action: 'passenger_play', enabled: !cur }, !cur ? '副驾娱乐模式已开启' : '副驾娱乐模式已关闭');
 }
 function tbSendPopup() {

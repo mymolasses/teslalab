@@ -20,8 +20,17 @@ expected=$(sed -n "s/^const TESLALAB_VERSION = '\\([^']*\\)';/\\1/p" "$SCRIPT_DI
 echo "=== [1/4] 清理旧实例 ==="
 if [ -f "${RUN_DIR}/supervisor.pid" ]; then
     OLD_SUP=$(cat "${RUN_DIR}/supervisor.pid" 2>/dev/null || true)
-    [ -n "$OLD_SUP" ] && pkill -9 -P "$OLD_SUP" 2>/dev/null || true
-    [ -n "$OLD_SUP" ] && kill -9 "$OLD_SUP" 2>/dev/null || true
+    if [ -n "$OLD_SUP" ]; then
+        # Preserve tailscaled so installing over Tailscale SSH never cuts the session.
+        for cp in $(pgrep -P "$OLD_SUP" 2>/dev/null || true); do
+            cmd=$(tr '\0' ' ' < "/proc/${cp}/cmdline" 2>/dev/null || true)
+            case "$cmd" in
+                *tailscaled*) echo "  -> preserve tailscaled pid=${cp}" ;;
+                *) kill -9 "$cp" 2>/dev/null || true ;;
+            esac
+        done
+        kill -9 "$OLD_SUP" 2>/dev/null || true
+    fi
 fi
 pkill -9 -f "[c]ockpit-supervisor.sh" >/dev/null 2>&1 || true
 pkill -9 -f "[c]ockpit-exec-proxy.sh" >/dev/null 2>&1 || true

@@ -2,14 +2,18 @@
 
 TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用、查看车辆配置和排查连接问题。
 
-**[下载 v3.5.2](https://github.com/mymolasses/teslalab/releases/tag/v3.5.2)** · [项目须知](#项目须知) · [AI 辅助安装](#ai-辅助安装与适配提示词一键复制发给你的-ai) · [功能概况](#功能概况) · [界面预览](#界面预览) · [FSD 降级处理](#fsd) · [无线网络排查](#无线网络排查) · [功能清单](#功能清单) · [构建与发布](#构建与发布) · [更新日志](./CHANGELOG.md) · [友情链接](#友情链接与致谢)
+**[下载 v3.6.0](https://github.com/mymolasses/teslalab/releases/tag/v3.6.0)** · [项目须知](#项目须知) · [AI 辅助安装](#ai-辅助安装与适配提示词一键复制发给你的-ai) · [功能概况](#功能概况) · [界面预览](#界面预览) · [FSD 降级处理](#fsd) · [无线网络排查](#无线网络排查) · [功能清单](#功能清单) · [构建与发布](#构建与发布) · [更新日志](./CHANGELOG.md) · [友情链接](#友情链接与致谢)
+
+## v3.6.0 正式版
+
+支持有线 CarPlay、前后排蓝牙选择、70–180 DPI，修复 USB 拔线崩溃、原生音质标志及媒体焦点；统一控制台确认样式，补充 FSD / APE 刷新风险与状态变化提示。完整改动见 [更新日志](./CHANGELOG.md#360)。
 
 ## 项目须知
 
 **已购买 FSD，但入口消失或 APE 从 `self-driving` 变为 `enhanced`？** [查看 FSD 降级处理说明 →](#fsd)
 
 > [!CAUTION]
-> **先核对固件，停稳并挂入 P 挡后再操作。** 项目适配基线为 **AMD MCU3 · 固件 `2026.26.200.11` · 内核 `5.4.302-INFOZ`**。其他固件、Intel MCU2 或 OTA 更新后的车机，请先重新核对兼容性，切勿直接套用原有补丁或偏移。v3.5.2 已完成本地回归（含 `libasound` 预加载、完整固件清理、原生弹窗样式、Apple Music 解除静音与凭据脱敏）。
+> **先核对固件，停稳并挂入 P 挡后再操作。** 项目适配基线为 **AMD MCU3 · 固件 `2026.26.200.11` · 内核 `5.4.302-INFOZ`**。其他固件、Intel MCU2 或 OTA 更新后的车机，请先重新核对兼容性，切勿直接套用原有补丁或偏移。v3.6.0 延续 v3.5.2 的本地回归（含 `libasound` 预加载、完整固件清理、原生弹窗样式、Apple Music 解除静音与凭据脱敏）。
 
 - **安装前**记录原版本和已启用模块，保存原始配置、旧安装包和回滚步骤。服务重载可能中断界面、音频或远程连接，请预留本地恢复方式。
 - **升级后**点击首页版本号，核对前端、后端和构建编号。先确认原生功能正常，再逐项验证新增功能。
@@ -22,7 +26,7 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 #### AI 辅助安装与适配提示词（一键复制发给你的 AI）
 
 ```text
-请参考 GitHub 仓库 https://github.com/mymolasses/teslalab 的最新代码与 Release（当前 v3.5.2），辅助我完成车机端的安全性检查、适配分析与安装。请严格按以下原则执行：
+请参考 GitHub 仓库 https://github.com/mymolasses/teslalab 的最新代码与 Release（当前 v3.6.0），辅助我完成车机端的安全性检查、适配分析与安装。请严格按以下原则执行：
 
 1. 【先只读分析，未经我确认不要写入】
    - 先读取我车机的固件版本、MCU 架构（AMD/Intel）、内核版本、当前 XPIN 状态、当前已挂载/已修改的 bind-mount 列表与 runit 服务状态。
@@ -47,7 +51,7 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 
 | 模块 | 主要功能 |
 | --- | --- |
-| 无线 CarPlay | 切换左右或上下分屏、调整显示比例、查看 Wi-Fi 和热点信道 |
+| 有线 / 无线 CarPlay | USB 有线优先、蓝牙前后排选择、车速 HUD、媒体卡片、DPI 与 Wi-Fi 信道 |
 | Apple Music 与 Spotify | 显示双语歌词和[播放器音质标志](#apple-music-与-spotify-的音质标志)，管理无损播放与 USB 离线曲库 |
 | AI 语音 | 使用 Grok 或 Gemini，支持语音唤醒、连续对话和字幕 |
 | FSD 与 APE | 查看主备节点生效等级，排查已购 FSD 的配置与同步问题 |
@@ -90,7 +94,7 @@ hostname = owner-api.vn.cloud.tesla.cn
 
 ### 界面预览
 
-以下截图来自 TeslaLab v3.5.0 实际控制台页面，使用模拟数据展示不同状态（v3.5.2 控制台主布局一致，提示弹窗已统一为原厂风格）。点击图片可查看原图。
+以下截图来自 TeslaLab v3.5.0 实际控制台页面，使用模拟数据展示不同状态（v3.6.0 控制台主布局一致，提示弹窗已统一为原厂风格）。点击图片可查看原图。
 
 | 日间模式 | 夜间模式 |
 | :---: | :---: |
@@ -105,11 +109,11 @@ hostname = owner-api.vn.cloud.tesla.cn
 
 | 使用场景 | 下载 | 包含内容 |
 | --- | --- | --- |
-| 日常升级或已安装 Tailscale | [轻量版 · 约 11 MB](https://github.com/mymolasses/teslalab/releases/download/v3.5.2/root-cockpit-deploy-3.5.2.tar.gz) | 主程序和管理脚本，支持按需下载组件 |
-| 离线安装并使用 Tailscale | [完整版 · 约 50 MB](https://github.com/mymolasses/teslalab/releases/download/v3.5.2/root-cockpit-full-3.5.2.tar.gz) | 轻量版全部内容及两个 Tailscale 程序 |
-| 已装 3.5.2 轻量版，想离线补装 | [Tailscale 独立包 · 约 39 MB](https://github.com/mymolasses/teslalab/releases/download/v3.5.2/root-cockpit-tailscale-kit-3.5.2.tar.gz) | 仅用于补装，不能单独安装 TeslaLab |
+| 日常升级或已安装 Tailscale | [轻量版 · 约 11 MB](https://github.com/mymolasses/teslalab/releases/download/v3.6.0/root-cockpit-deploy-3.6.0.tar.gz) | 主程序和管理脚本，支持按需下载组件 |
+| 离线安装并使用 Tailscale | [完整版 · 约 50 MB](https://github.com/mymolasses/teslalab/releases/download/v3.6.0/root-cockpit-full-3.6.0.tar.gz) | 轻量版全部内容及两个 Tailscale 程序 |
+| 已装 3.6.0 轻量版，想离线补装 | [Tailscale 独立包 · 约 39 MB](https://github.com/mymolasses/teslalab/releases/download/v3.6.0/root-cockpit-tailscale-kit-3.6.0.tar.gz) | 仅用于补装，不能单独安装 TeslaLab |
 
-主程序二选一。下载后请核对 [SHA256 清单](https://github.com/mymolasses/teslalab/releases/download/v3.5.2/PACKAGES.sha256)。[离线补装步骤](#离线补装-tailscale)
+主程序二选一。下载后请核对 [SHA256 清单](https://github.com/mymolasses/teslalab/releases/download/v3.6.0/PACKAGES.sha256)。[离线补装步骤](#离线补装-tailscale)
 
 <a name="fsd"></a><a name="fsd-"></a>
 
@@ -125,7 +129,7 @@ hostname = owner-api.vn.cloud.tesla.cn
 
 ### 第一步　查看 APE 生效等级
 
-车辆停稳并挂入 P 挡后，打开 **FSD → APE / APEB 智驾授权状态**，点击 **刷新状态**。分别看主、备节点的**生效等级**（`effective`），再对照 Tesla App 中这辆车的购买记录。首页摘要可能在缺少生效等级时显示永久配置（`permanent`），请以节点详情为准。
+车辆停稳并挂入 P 挡后，打开 **FSD → APE / APEB 智驾授权状态**，点击 **刷新状态**。分别看主、备节点的**生效等级**（`effective`），再对照 Tesla App 中这辆车的购买记录。从 beta.6 起，首页和详情均按生效等级判断，缺失时不会拿永久配置代替。手动刷新前会提示等级变化风险，看到套餐提示可跳过。刷新只读取节点，不发起云端配置更新。
 
 | 主、备节点的生效等级 | 如何判断 | 下一步 |
 | --- | --- | --- |
@@ -163,7 +167,7 @@ hostname = owner-api.vn.cloud.tesla.cn
    > [!IMPORTANT]
    > 请先核对 [Tesla App 中的套餐、费用及续订条款](https://www.tesla.cn/support/connectivity)。以上套餐均不包含 FSD 权益。尚无官方依据表明更换套餐或重新订阅会触发 FSD 授权更新，也无法保证恢复为 `self-driving`。
 
-3. **手动拉取云端配置。** 确认车机联网、同步服务正常。打开 TeslaLab 的 **FSD → APE / APEB 智驾授权状态**，点击 **一键触发获取 (Mothership)** 并按提示确认。只点「刷新状态」不会向云端请求新配置。
+3. **手动拉取云端配置。** 确认车机联网、同步服务正常。打开 TeslaLab 的 **FSD → APE / APEB 智驾授权状态**，点击 **获取云端配置** 并按提示确认。只点「刷新状态」不会向云端请求新配置。
 4. **确认是否恢复。** 等待拉取完成，点击 **刷新状态**，分别查看 APE 和 APEB 的生效等级。页面提示「触发成功」不代表等级已经恢复。
    - **两个节点都恢复为 `self-driving`**：若车机仍未出现 FSD 入口，需要在 TeslaLab 的 **FSD / Feature** 界面上**手动下发 FSD 配置**，完成回读并确认入口生效。
    - **仍为 `enhanced` 或主备不一致**：暂停下发，不要反复购买套餐。保留脱敏后的节点状态、配置来源和刷新时间，联系 Tesla 核实。
@@ -305,8 +309,13 @@ Wi-Fi 149 (5745 MHz) · 热点 149 · 同信道
   - 工具箱内置全屏截屏与预览保存，方便排查 UI/Bug。
 
 ### 6. CarPlay 深度定制（`deploy/allplay/`）
+
+- USB 有线及无线连接，首次视频会话超时自动重连一次，拔线时统一清理资源。适配 AMD 2026.26.200.11。
+- TeslaLab 首页 CarPlay 模块可配置有线优先、全屏车速/AP 状态、原车媒体卡片、HFP 与蓝牙控制器。HFP 默认关闭。
+- 前排蓝牙需要原车控制器允许交接，强制模式不可用时切回自动并重启 CarPlay。
 - **6.1 布局与分辨率**
-  - 底部 Dock 布局（`viewAreaStatusBarEdge=1`），左右满屏 `1188×1000` / 上下分屏切换，自定义 Display DPI（80–180，默认 `132`）。
+  - 底部 Dock 布局（`viewAreaStatusBarEdge=1`），左右满屏 `1188×1000` / 上下分屏切换，自定义 Display DPI（70–180，默认 `132`）。图标偏大可先试 90，再试 70，重启 CarPlay 后观察分屏布局。
+  - CarPlay 蓝牙控制器默认自动选择，也可强制前排或后排。保存后重启 CarPlay 生效。如果指定控制器不可用，请切回自动。此选项只控制蓝牙配对，通话麦克风单独设置。
 - **6.2 隐藏工具栏与原生车标入口**
   - 支持隐藏全屏/设置按钮，保留右侧空白隐形设置入口与左侧全屏/收起操作，App 列表提供原生 Tesla 车标进设置页。
 - **6.3 媒体兼容与 Wi-Fi 信道观测**
@@ -345,10 +354,10 @@ Wi-Fi 149 (5745 MHz) · 热点 149 · 同信道
 
 ## 离线补装 Tailscale
 
-离线补装时，将独立包放到有足够剩余空间的持久存储，并使用 3.5.2 已安装的管理脚本。不要把组件包直接解压覆盖主程序的发布清单。
+离线补装时，将独立包放到有足够剩余空间的持久存储，并使用 3.6.0 已安装的管理脚本。不要把组件包直接解压覆盖主程序的发布清单。
 
 ```sh
-sh /home/tesla/tailscale-kit/bin/install-kit.sh --offline /home/tesla/root-cockpit-tailscale-kit-3.5.2.tar.gz
+sh /home/tesla/tailscale-kit/bin/install-kit.sh --offline /home/tesla/root-cockpit-tailscale-kit-3.6.0.tar.gz
 ```
 
 补装会启动服务。首次登录需授权，SSH 仅在已配置公钥时启动。状态、密钥和已有配置保留。网络下载源继续复用固定版本 1.106.6，在线与离线使用同一份程序哈希清单。

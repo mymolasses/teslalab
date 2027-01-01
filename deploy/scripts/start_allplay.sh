@@ -105,7 +105,7 @@ pref=/home/tesla/teslalab-carplay-dpi
 phone=/tmp/allplay-tesla/phone-state/display_dpi
 dpi=$(cat "$pref" 2>/dev/null || cat "$phone" 2>/dev/null || true)
 case "$dpi" in
-    8[0-9]|9[0-9]|1[0-7][0-9]|180) ;;
+    7[0-9]|8[0-9]|9[0-9]|1[0-7][0-9]|180) ;;
     18[1-9]|19[0-9]|2[0-3][0-9]|240) dpi=180 ;;
     *) dpi=132 ;;
 esac
@@ -119,6 +119,9 @@ cp_pref() {
     value=$(cat "/home/tesla/teslalab-carplay-$1" 2>/dev/null || true)
     case "$value" in 0|1) printf '%s' "$value" ;; *) printf '%s' "$2" ;; esac
 }
+ALLPLAY_BT_ADAPTER=$(cat /home/tesla/teslalab-carplay-bt_adapter 2>/dev/null || true)
+case "$ALLPLAY_BT_ADAPTER" in front|rear) ;; *) ALLPLAY_BT_ADAPTER=auto ;; esac
+export ALLPLAY_BT_ADAPTER
 ALLPLAY_WIRED=on
 ALLPLAY_MEDIA_CARD=on
 ALLPLAY_CARPLAY_HFP=keep

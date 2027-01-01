@@ -13,10 +13,10 @@ function setCpDpiPreset(n) {
   const rng = document.getElementById('cpDpiRange');
   const val = document.getElementById('cpDpiVal');
   if(rng)rng.value=String(n||132);
-  if (val) val.textContent = n >= 80 ? (n + ' DPI') : '默认';
+  if (val) val.textContent = n >= 70 ? (n + ' DPI') : '默认';
 }
 async function applyCarplayDpi(restart) {
-  if(restart&&!confirm('重启 CarPlay 会中断连接并可能重载车机界面，请确认已停稳挂 P 挡。'))return;
+  if(restart&&!await askTesla('重启 CarPlay 会中断连接并可能重载车机界面，请确认已停稳挂 P 挡。'))return;
   const dpi = Number(window._cpDpiTarget || 0);
   const btn = document.getElementById('cpDpiApplyBtn');
   if (btn) { btn.disabled = true; btn.textContent = restart ? '保存并重启中...' : '保存中...'; }
@@ -35,6 +35,25 @@ async function applyCarplayDpi(restart) {
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '保存并重启 CarPlay'; }
     setTimeout(refreshStatus, 1200);
+  }
+}
+
+async function saveBtAdapter(el) {
+  const value=el.value;
+  el.disabled=true;
+  el.dataset.saving='1';
+  try {
+    const r=await api('/api/carplay/preference',{key:'bt_adapter',value});
+    if(!r.ok) throw new Error(r.error||'保存失败');
+    el.dataset.saved=value;
+    toast('蓝牙控制器已保存，下次启动 CarPlay 时生效');
+  } catch(e) {
+    el.value=el.dataset.saved||'auto';
+    toast('蓝牙设置失败，'+e.message);
+  } finally {
+    delete el.dataset.saving;
+    el.disabled=false;
+    refreshStatus(false);
   }
 }
 
@@ -60,7 +79,7 @@ async function saveCarplayOption(el) {
 }
 
 async function carplayAction(action) {
-  if(action==='start'&&!confirm('启动过程可能重载车机界面，请确认已停稳挂 P 挡。'))return;
+  if(action==='start'&&!await askTesla('启动过程可能重载车机界面，请确认已停稳挂 P 挡。'))return;
   toast(action === 'start' ? '正在启动CarPlay...' : '正在停止CarPlay...');
   const r = await api('/api/carplay/' + action, {}).catch(e=>({ok:false,error:e.message}));
   logAction('carplay ' + action + ': ' + (r.ok ? 'OK' : r.error) + '\n' + (r.output || ''));

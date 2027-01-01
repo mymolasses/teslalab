@@ -14,6 +14,15 @@ const project=()=>run(start.slice(start.indexOf('cp_pref()'),start.indexOf('/bin
  try {
   fs.mkdirSync(home);fs.mkdirSync(state);
   assert.equal(project(),'on on keep 1');
+  const adapter=()=>run(start.slice(start.indexOf('ALLPLAY_BT_ADAPTER='),start.indexOf('ALLPLAY_WIRED=on'))+'echo "$ALLPLAY_BT_ADAPTER"').trim();
+  assert.equal(adapter(),'auto');
+  for(const value of ['front','rear','auto']){
+   assert.equal((await send({key:'bt_adapter',value})).ok,true);
+   assert.equal(adapter(),value);
+  }
+  for (const value of ['other',true,null,['front'],"rear'"]) assert.equal((await send({key:'bt_adapter',value})).status,400);
+  fs.writeFileSync(home+'/teslalab-carplay-bt_adapter','invalid');
+  assert.equal(adapter(),'auto');
   for(const body of [{key:'unknown',enabled:true},{key:'hfp',enabled:'false'},{key:'wired'},null]) assert.equal((await send(body)).status,400);
   for(const key of ['speed_hud','media_card','wired','hfp']){
    const r=await send({key,enabled:key==='hfp'});
