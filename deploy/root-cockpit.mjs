@@ -1058,7 +1058,7 @@ echo "runtime=$mode"
 
   return {
     version: TESLALAB_VERSION,
-    build: 'dcbd85c9ea',
+    build: '5d458c125b',
     module_versions: {...MODULE_VERSIONS,gemini_proxy:proxyRunning && healthReading?.version || '—'},
     time: ((sections.TIME || [])[0] || '').trim(),
     sys: {

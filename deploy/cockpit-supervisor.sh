@@ -33,7 +33,7 @@ chmod 0755 "${RUN_DIR}" "${RUN_DIR}/scripts" "${MERGED_DIR}"
 echo $$ > "${RUN_DIR}/supervisor.pid"
 
 # 同步运行文件到 /run/cockpit
-# Stage new files atomically and register XPin exceptions (keeping XPIN=1).
+# Stage voice files atomically. Execution is governed by the existing system policy.
 stage_voice_files() {
     dst=/run/gemini-proxy
     mkdir -p "$dst" || return 1
@@ -43,13 +43,6 @@ stage_voice_files() {
         chmod 755 "$dst/$f.tmp.$$" &&
         mv -f "$dst/$f.tmp.$$" "$dst/$f" || return 1
     done
-    if [ -w /sys/kernel/security/xpin/enforce ]; then
-        if [ -x "${SCRIPT_DIR}/scripts/xpin_register.sh" ]; then
-            /bin/sh "${SCRIPT_DIR}/scripts/xpin_register.sh" "$dst/libunbuf.so" "$dst/gemini-proxy" >/dev/null 2>&1 || true
-        elif [ -x /home/tesla/xpin_register.sh ]; then
-            /bin/sh /home/tesla/xpin_register.sh "$dst/libunbuf.so" "$dst/gemini-proxy" >/dev/null 2>&1 || true
-        fi
-    fi
 }
 stage_voice_files || echo "Gemini Proxy staging failed" >&2
 cp -f "${SCRIPT_DIR}/root-cockpit.mjs" "${RUN_DIR}/root-cockpit.mjs"
@@ -282,9 +275,6 @@ gemini_tick() {
             *) worker_pid='' ;;
         esac
     elif [ "$mode" = gemini ] && [ -x "$proxy" ] && [ -s /run/gemini-proxy/config.json ]; then
-        if [ -f "${RUN_DIR}/scripts/xpin_register.sh" ]; then
-            /bin/sh "${RUN_DIR}/scripts/xpin_register.sh" "$proxy" >/dev/null 2>&1 || :
-        fi
         "$proxy" -config /run/gemini-proxy/config.json </dev/null >>/tmp/gemini-proxy.out 2>&1 &
         worker_pid=$!
     fi

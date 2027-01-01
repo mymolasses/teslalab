@@ -52,12 +52,16 @@ chmod 0755 "${RUN_DIR}" "${RUN_DIR}/scripts" "${MERGED_DIR}"
 # 强制同步最新脚本与配置到 /home/tesla，防止旧脚本残留干扰
 for f in xpin_register.sh apply_feature_norestart.sh cap_run.sh install_teslahook.sh start_allplay.sh start_remote_screen.sh patch_region_unlock.sh patch_dashcam_limit.sh patch_grok_doubao.sh patch_am_native.sh patch_sr_enhance.sh toolbox_ops.sh; do
     if [ -f "${SCRIPT_DIR}/scripts/${f}" ]; then
-        cp -f "${SCRIPT_DIR}/scripts/${f}" "/home/tesla/${f}"
-        chmod 0755 "/home/tesla/${f}"
-        chown tesla:tesla "/home/tesla/${f}" 2>/dev/null || true
+        if [ "$f" = xpin_register.sh ] && { [ -e "/home/tesla/${f}" ] || [ -L "/home/tesla/${f}" ]; }; then
+            echo "  -> preserved /home/tesla/${f}"
+        else
+            cp -f "${SCRIPT_DIR}/scripts/${f}" "/home/tesla/${f}"
+            chmod 0755 "/home/tesla/${f}"
+            chown tesla:tesla "/home/tesla/${f}" 2>/dev/null || true
+        fi
         cp -f "${SCRIPT_DIR}/scripts/${f}" "${RUN_DIR}/scripts/${f}"
         chmod 0755 "${RUN_DIR}/scripts/${f}"
-        echo "  -> synced /home/tesla/${f} & ${RUN_DIR}/scripts/${f}"
+        echo "  -> staged ${RUN_DIR}/scripts/${f}"
     fi
 done
 if [ -f "${SCRIPT_DIR}/fc_payload.json" ] && [ ! -e /home/tesla/fc_payload.json ]; then
@@ -137,7 +141,7 @@ for vname in chromium-webapp-adapter.vars chromium-webapp-http.vars; do
     fi
 done
 
-echo "=== [3/4] 同步 gemini-proxy + 幂等注册 XPin + 启动 runsvdir-cockpit ==="
+echo "=== [3/4] 同步 gemini-proxy + 启动 runsvdir-cockpit ==="
 mkdir -p /run/gemini-proxy
 if [ -f "${SCRIPT_DIR}/gemini-proxy/gemini-proxy" ]; then
     if [ ! -x /run/gemini-proxy/gemini-proxy ] || ! cmp -s "${SCRIPT_DIR}/gemini-proxy/gemini-proxy" /run/gemini-proxy/gemini-proxy; then
@@ -155,11 +159,6 @@ if [ -f "${SCRIPT_DIR}/gemini-proxy/libunbuf.so" ]; then
         echo "  -> synced /run/gemini-proxy/libunbuf.so"
     fi
 fi
-# 幂等注册 XPin：已注册自动忽略，未注册自动补上（始终保持 XPIN=1）
-if [ -x "${RUN_DIR}/scripts/xpin_register.sh" ] && [ -f /run/gemini-proxy/gemini-proxy ]; then
-    /bin/sh "${RUN_DIR}/scripts/xpin_register.sh" /run/gemini-proxy/gemini-proxy || echo "  -> warn: xpin_register gemini-proxy failed"
-fi
-
 chmod 0755 "${SCRIPT_DIR}/cockpit-supervisor.sh"
 setsid /bin/sh "${SCRIPT_DIR}/cockpit-supervisor.sh" </dev/null >/dev/null 2>&1 &
 sleep 1.2
