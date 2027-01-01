@@ -4,9 +4,10 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 
 **[下载 v3.6.1](https://github.com/mymolasses/teslalab/releases/tag/v3.6.1)** · [项目须知](#项目须知) · [AI 辅助安装](#ai-辅助安装与适配提示词一键复制发给你的-ai) · [功能概况](#功能概况) · [界面预览](#界面预览) · [FSD 降级处理](#fsd) · [无线网络排查](#无线网络排查) · [功能清单](#功能清单) · [构建与发布](#构建与发布) · [更新日志](./CHANGELOG.md) · [友情链接](#友情链接与致谢)
 
-## v3.6.1 正式版
+## 近期更新
 
-优化 FSD / 导航 Feature 配置（恢复 `disable_recalc_alt_plans_in_eta_update` 和 `disable_charging_site_maps` 为 `true`，移除 `force_valhalla_speed_limits`，补回 4 项原厂定位/航位推算/成本缓存开关），同步更新 4567 拦截配置与手动下发脚本。完整改动见 [更新日志](./CHANGELOG.md#361)。
+- **v3.6.1** 将部分导航算路、定位和充电站地图开关恢复为原厂设置，降低长途导航时内存暴涨、界面重启和地图卡顿的风险。[完整发布说明](https://github.com/mymolasses/teslalab/releases/tag/v3.6.1)
+- **v3.6.0** 新增 USB 有线 CarPlay，继续支持无线 CarPlay。[完整发布说明](https://github.com/mymolasses/teslalab/releases/tag/v3.6.0)
 
 ## 项目须知
 
