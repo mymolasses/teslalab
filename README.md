@@ -37,25 +37,30 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 #### AI 辅助安装与适配提示词（一键复制发给你的 AI）
 
 ```text
-请参考 GitHub 仓库 https://github.com/mymolasses/teslalab 的最新代码与 Release（当前 v3.6.3），辅助我完成车机端的安全性检查、适配分析与安装。请严格按以下原则执行：
+请以 TeslaLab v3.6.3 的正式 Release 和同版本源码为准，帮我检查兼容性并制定安装或升级方案。先只读检查，等我确认方案和操作范围后再写入。
+Release：https://github.com/mymolasses/teslalab/releases/tag/v3.6.3
+300 固件适配参考：https://github.com/mymolasses/teslalab/blob/main/docs/PORTING_300_OFFSETS.md
+升级与恢复说明：https://github.com/mymolasses/teslalab/blob/v3.6.3/docs/UPGRADE_RECOVERY_CN.md
 
-1. 【先只读分析，未经我确认不要写入】
-   - 先读取我车机的固件版本、MCU 架构（AMD/Intel）、内核版本、当前 XPIN 状态、当前已挂载/已修改的 bind-mount 列表与 runit 服务状态。
-   - 备份我即将修改的原车配置与 DataValue 基线到 /home/tesla/ 下（不要修改只读根分区）。
+1. 先盘点车机
+   - 确认完整固件号及构建、AMD/Intel 架构、内核和 TeslaLab 当前版本与构建号。记录已安装模块、相关挂载、runit 服务，以及 SSH 和 Tailscale 当前由谁托管。有无法确认的项目就标为未知。
+   - 只读阶段可查看 XPin 启用状态。不要读取 /sys/kernel/security/xpin/exceptions，也不要切换 XPin 状态、覆盖第三方注册助手或修改只读根分区。
+   - 盘点需要备份的配置和现有本地恢复入口。备份经确认后再做。日志和差异应脱敏，不上传 VIN、位置、令牌、SSH 私钥、Tailscale 登录状态或车机证书。
 
-2. 【逐项对照原车差异，而不是盲套偏移】
-   - 本仓库目前仅在 2026.26.200.11（AMD MCU3 / 5.4.302-INFOZ）上验证适配。
-   - 对每一项二进制补丁（deploy/scripts/patch_region_unlock.sh、patch_dashcam_limit.sh、patch_sr_enhance.sh、patch_am_native.sh、patch_grok_doubao.sh）和 LD_PRELOAD 钩子（src/hook/libteslahook.c），请先在我车机的原厂二进制上校验：目标符号、指令字节序列（orig hex）、code cave 空闲 padding（0xcc）和跳转相对偏移是否完全匹配。
-   - 如果我的车机原厂版本不一致，请重新反汇编定位对应符号与新偏移，并用 objdump 逐条核对后再给出 patch 方案。
+2. 按固件和模块核对兼容性
+   - 已验证适配的基线是 AMD MCU3、2026.26.200.11、5.4.302-INFOZ。300 系列、Intel MCU2 和其他固件要逐模块核对。200.11 的文档和偏移只用于对照。
+   - 涉及 .so、LD_PRELOAD 或原生二进制替换时，先在车机原厂文件或只读导出的本地副本上核对 SHA-256、Build ID、架构、符号及 ABI。含固定偏移的现有补丁还要核对该固件的目标位置及原字节。证据缺失或有差异时，该模块暂停启用。
+   - CarPlay 原生视图需核对目标固件的 Qt 库 Build ID 和 ABI。缺少针对该固件的已验证构建时，先跳过原生视图。
 
-3. 【安全红线】
-   - 全程保持 XPIN=1，严禁读取 /sys/kernel/security/xpin/exceptions（部分 Tesla 内核 open 该伪文件会触发 xpin_sb_collect_exceptions 栈溢出 Kernel Panic）。
-   - 所有涉及重启 QtCar / QtCarServer 的操作必须先确认车辆处于 P 挡。
-   - 不要覆盖我车机已有的 API Key、wrapperToken、Tailscale 登录态、SSH 密钥、cockpit_cfg.json。
+3. 选对安装入口，保护现有连接
+   - 从正式 Release 选择轻量版或完整版，对照 PACKAGES.sha256 校验。Tailscale 独立包只用于补装组件。先保留旧安装包、原始配置和备用 SSH 或本地恢复入口。
+   - 如果旧版仍在运行，且确认符合首次接入在线升级的条件，先解压到独立目录。驻车并经我确认后，从解压目录运行 sh deploy/install-cockpit.sh --bootstrap-upgrade。后续从车机本地控制台的「升级」入口操作。
+   - 保留现有 SSH 服务、密钥、端口、Tailscale 节点状态、FC 配置和现有凭据。独立服务模板默认停用。切换托管需单独确认，在有备用连接的维护窗口进行。
 
-4. 【输出给我审阅后再执行】
-   - 请按「可直接复用 / 需要重新适配偏移 / 建议跳过 / 存在风险」四类列出完整对照表。
-   - 经我确认后再按模块逐项安装、写入并做回读校验与回归检查。
+4. 先给对照表，再执行和验收
+   - 请逐项列出「可安装 / 需要额外验证 / 暂停启用」，附判定依据、预期变更、可能受影响的服务和回退办法。经我确认、车辆停稳挂入 P 挡后，再逐项执行。
+   - 写入后核对前端、后端、构建号和配置回读，同时验证原有 SSH/Tailscale 连接及相关原生功能。健康检查失败时先查回退结果，暂停后续操作。
+   - 若升级进程中断或断电，先检查事务状态和备份。需要手动恢复时，从独立解压目录使用 sh deploy/install-cockpit.sh --recover-upgrade。恢复文件后，还需确认旧版控制台和远程连接正常。
 ```
 
 ### 功能概况
