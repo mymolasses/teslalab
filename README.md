@@ -13,7 +13,7 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 
 ## 项目须知
 
-**已购买 FSD，但入口消失或 APE 从 `self-driving` 变为 `enhanced`？** [查看 FSD 降级处理说明 →](#fsd)
+**已购买 FSD，但入口消失或 APE 从 ![self-driving](./docs/badges/self-driving.svg) 变为 ![enhanced](./docs/badges/enhanced.svg)？** [查看 FSD 降级处理说明 →](#fsd)
 
 > [!CAUTION]
 > **先核对固件，停稳并挂入 P 挡后再操作。** 项目适配基线为 **AMD MCU3 · 固件 `2026.26.200.11` · 内核 `5.4.302-INFOZ`**。其他固件、Intel MCU2 或 OTA 更新后的车机，请先重新核对兼容性，切勿直接套用原有补丁或偏移。v3.6.0 延续 v3.5.2 的本地回归（含 `libasound` 预加载、完整固件清理、原生弹窗样式、Apple Music 解除静音与凭据脱敏）。
@@ -37,30 +37,32 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 #### AI 辅助安装与适配提示词（一键复制发给你的 AI）
 
 ```text
-请以 TeslaLab v3.6.3 的正式 Release 和同版本源码为准，帮我检查兼容性并制定安装或升级方案。先只读检查，等我确认方案和操作范围后再写入。
-Release：https://github.com/mymolasses/teslalab/releases/tag/v3.6.3
-300 固件适配参考：https://github.com/mymolasses/teslalab/blob/main/docs/PORTING_300_OFFSETS.md
-升级与恢复说明：https://github.com/mymolasses/teslalab/blob/v3.6.3/docs/UPGRADE_RECOVERY_CN.md
+请从 TeslaLab Releases 确认最新正式版本（如我指定版本则以指定标签为准），读取同版本源码、安装说明和 PACKAGES.sha256 清单，辅助我完成车机端安全性检查、适配分析与安装。
+正式版入口：https://github.com/mymolasses/teslalab/releases/latest
+300 固件适配清单：docs/PORTING_300_OFFSETS.md（目标标签下）
+升级与恢复说明：docs/UPGRADE_RECOVERY_CN.md（目标标签下）
 
-1. 先盘点车机
-   - 确认完整固件号及构建、AMD/Intel 架构、内核和 TeslaLab 当前版本与构建号。记录已安装模块、相关挂载、runit 服务，以及 SSH 和 Tailscale 当前由谁托管。有无法确认的项目就标为未知。
-   - 只读阶段可查看 XPin 启用状态。不要读取 /sys/kernel/security/xpin/exceptions，也不要切换 XPin 状态、覆盖第三方注册助手或修改只读根分区。
-   - 盘点需要备份的配置和现有本地恢复入口。备份经确认后再做。日志和差异应脱敏，不上传 VIN、位置、令牌、SSH 私钥、Tailscale 登录状态或车机证书。
+1. 【先只读分析，未经我确认不要写入】
+   - 先读取车机完整固件号与构建号、MCU 架构（AMD/Intel）、内核版本、TeslaLab 当前版本与构建号、已挂载 bind-mount、runit 服务以及 SSH / Tailscale 当前托管方；无法确认的项标为未知。
+   - 盘点待修改的原车配置、DataValue 基线、旧安装包与本地恢复入口，经我确认后再备份到 /home/tesla/（绝不修改只读根分区）。
+   - 日志与输出自动脱敏，不上传 VIN、位置、令牌、SSH 私钥、Tailscale 登录状态或设备证书。
 
-2. 按固件和模块核对兼容性
-   - 已验证适配的基线是 AMD MCU3、2026.26.200.11、5.4.302-INFOZ。300 系列、Intel MCU2 和其他固件要逐模块核对。200.11 的文档和偏移只用于对照。
-   - 涉及 .so、LD_PRELOAD 或原生二进制替换时，先在车机原厂文件或只读导出的本地副本上核对 SHA-256、Build ID、架构、符号及 ABI。含固定偏移的现有补丁还要核对该固件的目标位置及原字节。证据缺失或有差异时，该模块暂停启用。
-   - CarPlay 原生视图需核对目标固件的 Qt 库 Build ID 和 ABI。缺少针对该固件的已验证构建时，先跳过原生视图。
+2. 【逐项对照原车差异，严禁盲套偏移】
+   - 本仓库已验证基线为 AMD MCU3 · 2026.26.200.11 · 5.4.302-INFOZ；300 系列、Intel MCU2 及其他固件必须逐模块核对，200.11 偏移仅作对照。
+   - 对每一项二进制/SO 补丁（deploy/scripts/patch_region_unlock.sh、patch_dashcam_limit.sh、patch_sr_enhance.sh、patch_am_native.sh、patch_grok_doubao.sh）和 LD_PRELOAD 钩子（src/hook/libteslahook.c），先在原车文件或只读导出的本地副本上核对：SHA-256、Build ID、目标符号/ABI、指令字节序列（orig hex）、code cave 空闲 padding（0xcc）和跳转相对偏移。
+   - 若版本不一致或特征不匹配，必须重新反汇编定位新偏移并用 objdump 逐条核对后再给出方案；证据缺失的模块暂停启用。
+   - CarPlay 原生视图（libAllPlayView.so）强绑定 Qt 库 Build ID，缺少对应固件构建时先跳过。
 
-3. 选对安装入口，保护现有连接
-   - 从正式 Release 选择轻量版或完整版，对照 PACKAGES.sha256 校验。Tailscale 独立包只用于补装组件。先保留旧安装包、原始配置和备用 SSH 或本地恢复入口。
-   - 如果旧版仍在运行，且确认符合首次接入在线升级的条件，先解压到独立目录。驻车并经我确认后，从解压目录运行 sh deploy/install-cockpit.sh --bootstrap-upgrade。后续从车机本地控制台的「升级」入口操作。
-   - 保留现有 SSH 服务、密钥、端口、Tailscale 节点状态、FC 配置和现有凭据。独立服务模板默认停用。切换托管需单独确认，在有备用连接的维护窗口进行。
+3. 【安全红线与连接保护】
+   - 全程保持 XPIN=1，严禁读取 /sys/kernel/security/xpin/exceptions（部分 Tesla 内核 open 该伪文件会触发 xpin_sb_collect_exceptions 栈溢出 Kernel Panic），不要覆盖第三方 XPin 注册助手或切换 XPin 状态。
+   - 所有涉及重启 QtCar / QtCarServer 或升级切换的操作，必须先确认车辆停稳并挂入 P 挡。
+   - 保留现有 SSH 服务/密钥/端口、Tailscale 节点状态、API Key、wrapperToken、fc_payload.json 和 cockpit_cfg.json；独立服务模板默认停用，切换托管需在有备用连接的维护窗口单独确认。
 
-4. 先给对照表，再执行和验收
-   - 请逐项列出「可安装 / 需要额外验证 / 暂停启用」，附判定依据、预期变更、可能受影响的服务和回退办法。经我确认、车辆停稳挂入 P 挡后，再逐项执行。
-   - 写入后核对前端、后端、构建号和配置回读，同时验证原有 SSH/Tailscale 连接及相关原生功能。健康检查失败时先查回退结果，暂停后续操作。
-   - 若升级进程中断或断电，先检查事务状态和备份。需要手动恢复时，从独立解压目录使用 sh deploy/install-cockpit.sh --recover-upgrade。恢复文件后，还需确认旧版控制台和远程连接正常。
+4. 【输出对照表并分步验收】
+   - 从正式 Release 选择轻量版或完整版并校验 PACKAGES.sha256（Tailscale 独立包仅用于补装）。
+   - 先按「可直接复用 / 需要重新适配偏移 / 建议跳过 / 存在风险」输出完整对照表（含依据、预期变更、受影响服务与回退方案），经我确认后再逐项执行。
+   - 升级已有运行中的旧版且符合条件时，先解压到独立目录，运行 sh deploy/install-cockpit.sh --bootstrap-upgrade；若进程中断或断电，使用同一解压目录的 sh deploy/install-cockpit.sh --recover-upgrade 恢复。
+   - 写入后核对前后端版本/构建号、配置回读、原有 SSH/Tailscale 连接及原生功能；健康检查失败时先查回退结果并停止后续操作。
 ```
 
 ### 功能概况
@@ -133,12 +135,14 @@ hostname = owner-api.vn.cloud.tesla.cn
 
 <a name="fsd"></a><a name="fsd-"></a>
 
-## FSD 配置下发与降级排查
+<a id="fsd-配置下发与降级排查"></a>
+
+## FSD 配置下发、降级排查、屏蔽和拦截
 
 [分享本节](https://github.com/mymolasses/teslalab#fsd) · [查看主备节点截图](#ape)
 
 > [!IMPORTANT]
-> **使用前提：APE 状态为 `self-driving` + 完成 FSD 配置下发，缺一不可。** 只有主备节点生效等级均为 `self-driving`，同时车机端已完成对应的 FSD 配置下发，FSD 才能正常使用。
+> **使用前提：APE 状态为 ![self-driving](./docs/badges/self-driving.svg) + 完成 FSD 配置下发，缺一不可。** 只有主备节点生效等级均为 ![self-driving](./docs/badges/self-driving.svg)，同时车机端已完成对应的 FSD 配置下发，FSD 才能正常使用。
 
 > [!CAUTION]
 > **必须通过 Tesla 官方渠道购买 FSD，并确认当前车辆的 FSD 权益有效。** TeslaLab 不出售、不赠送 FSD，也不提供未购买 FSD 时开通或使用 FSD 的方法。**本地配置下发和屏蔽同步都不能替代官方授权。**
@@ -149,8 +153,8 @@ hostname = owner-api.vn.cloud.tesla.cn
 
 | 主、备节点的生效等级 | 如何判断 | 下一步 |
 | --- | --- | --- |
-| 均为 `self-driving` | 车端当前报告 FSD 等级 | 权益有效但车机仍缺少 FSD 入口时，检查本地配置 |
-| 均为 `enhanced` | 车端当前报告增强版辅助驾驶（EAP）等级 | 若先前是 `self-driving`，可能发生了降级。先核对权益和云端配置 |
+| 均为 ![self-driving](./docs/badges/self-driving.svg) | 车端当前报告 FSD 等级 | 权益有效但车机仍缺少 FSD 入口时，检查本地配置 |
+| 均为 ![enhanced](./docs/badges/enhanced.svg) | 车端当前报告增强版辅助驾驶（EAP）等级 | 若先前是 ![self-driving](./docs/badges/self-driving.svg)，可能发生了降级。先核对权益和云端配置 |
 | 主备不一致、离线或缺少生效等级 | 无法确认当前等级 | 暂停下发，检查网络、配置来源及到期时间后重读 |
 
 <a name="ape"></a>
@@ -159,19 +163,19 @@ hostname = owner-api.vn.cloud.tesla.cn
 
 以下截图使用模拟数据，点击图片可查看原图。请对照左右两张卡片的 **生效状态（Effective）**；日夜模式只影响外观。
 
-| 正常 · 主备均为 `self-driving`（融合版 · 日间） | 降级 · 主备均为 `enhanced`（分栏版 · 夜间） |
+| 正常 · 主备均为 ![self-driving](./docs/badges/self-driving.svg)（融合版 · 日间） | 降级 · 主备均为 ![enhanced](./docs/badges/enhanced.svg)（分栏版 · 夜间） |
 | :---: | :---: |
 | [![融合版日间 FSD 与 APE 详情，主备节点均显示 self-driving](./docs/screenshots/ape-hybrid-day.png)](./docs/screenshots/ape-hybrid-day.png) | [![分栏版夜间 FSD 与 APE 详情，主备节点均显示 enhanced](./docs/screenshots/ape-split-night.png)](./docs/screenshots/ape-split-night.png) |
 
 ### 第二步　按当前状态处理
 
-**已购买，两个节点均为 `self-driving`，但车机没有 FSD 入口**
+**已购买，两个节点均为 ![self-driving](./docs/badges/self-driving.svg)，但车机没有 FSD 入口**
 
 确认车辆、地区和固件支持相应功能，备份现有配置。若排查确认是本地配置缺失，可在 **FSD / Feature** 页面核对并下发对应的 FSD 配置。完成后回读配置并检查原生车机页面。若仍不可用，请停止重复下发，联系 Tesla 核实。
 
-**已购买，生效等级从 `self-driving` 变成了 `enhanced`**
+**已购买，生效等级从 ![self-driving](./docs/badges/self-driving.svg) 变成了 ![enhanced](./docs/badges/enhanced.svg)**
 
-1. **核实原有 FSD 权益。** 在 Tesla App 选中当前车辆，确认已购买 FSD 且权益仍有效。仅凭 `enhanced` 无法判断是否由云端降级。
+1. **核实原有 FSD 权益。** 在 Tesla App 选中当前车辆，确认已购买 FSD 且权益仍有效。仅凭 ![enhanced](./docs/badges/enhanced.svg) 无法判断是否由云端降级。
 2. **可选：在 Tesla App 订阅或更换高级车载娱乐服务包。** 如果想尝试车主反馈的「先变更订阅、再手动刷新」流程，请在 App 中选中当前车辆，按现有订阅情况选择一种方式。
 
    - **尚未订阅**：可选择 [¥9.99/月的高级车载娱乐服务包](https://www.tesla.cn/support/1-year-premium-connectivity)。
@@ -181,16 +185,23 @@ hostname = owner-api.vn.cloud.tesla.cn
    等 App 显示新订阅或套餐变更已生效，再进行第 3 步。若不打算变更订阅，可直接手动拉取。
 
    > [!IMPORTANT]
-   > 请先核对 [Tesla App 中的套餐、费用及续订条款](https://www.tesla.cn/support/connectivity)。以上套餐均不包含 FSD 权益。尚无官方依据表明更换套餐或重新订阅会触发 FSD 授权更新，也无法保证恢复为 `self-driving`。
+   > 请先核对 [Tesla App 中的套餐、费用及续订条款](https://www.tesla.cn/support/connectivity)。以上套餐均不包含 FSD 权益。尚无官方依据表明更换套餐或重新订阅会触发 FSD 授权更新，也无法保证恢复为 ![self-driving](./docs/badges/self-driving.svg)。
 
 3. **手动拉取云端配置。** 确认车机联网、同步服务正常。打开 TeslaLab 的 **FSD → APE / APEB 智驾授权状态**，点击 **获取云端配置** 并按提示确认。只点「刷新状态」不会向云端请求新配置。
 4. **确认是否恢复。** 等待拉取完成，点击 **刷新状态**，分别查看 APE 和 APEB 的生效等级。页面提示「触发成功」不代表等级已经恢复。
-   - **两个节点都恢复为 `self-driving`**：若车机仍未出现 FSD 入口，需要在 TeslaLab 的 **FSD / Feature** 界面上**手动下发 FSD 配置**，完成回读并确认入口生效。
-   - **仍为 `enhanced` 或主备不一致**：暂停下发，不要反复购买套餐。保留脱敏后的节点状态、配置来源和刷新时间，联系 Tesla 核实。
+   - **两个节点都恢复为 ![self-driving](./docs/badges/self-driving.svg)**：若车机仍未出现 FSD 入口，需要在 TeslaLab 的 **FSD / Feature** 界面上**手动下发 FSD 配置**，完成回读并确认入口生效。
+   - **仍为 ![enhanced](./docs/badges/enhanced.svg) 或主备不一致**：暂停下发，不要反复购买套餐。保留脱敏后的节点状态、配置来源和刷新时间，联系 Tesla 核实。
 
-### 关于屏蔽同步
+### 屏蔽同步和拦截下发
 
-页面提供 **屏蔽 FSD/APE 同步** 和 **恢复 FSD/APE 同步**。仅在已购买且权益有效、主备均为 `self-driving` 时考虑使用屏蔽功能。它会停止 `service-shell` 和 `odin-engine` 两个服务，可能影响其他配置更新；同时可配合本项目的 **FSD 拦截功能**（本地 `4567` 代理拦截），做到**拦截云端自动下发**。需要重新拉取配置时，先关闭拦截、恢复同步并确认两个服务均在运行。**屏蔽同步与拦截不保证保留当前等级，也不能延长权益。**
+这两个开关影响不同的链路。排查时请分别查看 APE / APEB 的生效等级和车机本地 FSD 开关。
+
+| 功能 | 影响范围 |
+| --- | --- |
+| **屏蔽 FSD/APE 同步** | 暂停相关云端同步，目的是避免 APE / APEB 的生效等级随同步从 ![self-driving](./docs/badges/self-driving.svg) 降为 ![enhanced](./docs/badges/enhanced.svg)（EAP）。暂停服务也可能影响其他配置更新。 |
+| **拦截下发** | 拦截车机收到的 Feature Configuration，目的是避免云端下发的配置关闭车机本地 FSD 开关。本地开关和 APE / APEB 生效等级需要分别核对。 |
+
+**插卡说明仅适用于已购买 FSD 且当前权益仍有效的车辆。** 插卡使用时，如需同时防止 APE 等级被云端同步降级、以及本地 FSD 开关被下发配置关闭，需要同时开启 **屏蔽同步** 和 **拦截下发**。两项功能分别覆盖上述两条更新路径，实际生效状态以车机回读为准。需要重新拉取官方配置时，先恢复正常同步，再核对主备节点的生效等级。 [Tesla FSD 官方支持](https://www.tesla.com/support/fsd)
 
 ## Apple Music 无损播放
 
@@ -272,7 +283,7 @@ Wi-Fi 149 (5745 MHz) · 热点 149 · 同信道
 
 ### 2. FSD 与 APE 智驾管理
 
-操作前请阅读 [FSD 配置下发与降级排查](#fsd)。
+操作前请阅读 [FSD 配置下发、降级排查、屏蔽和拦截](#fsd)。
 
 - **2.1 APE / APEB 授权状态监控**（`/api/fsd/ape/status`）
   - 实时读取主节点 `ape:8901` 与备节点 `ape-b:8901` 的生效等级、永久/覆盖配置、硬件版本、配置源、触发时间与到期时间。
