@@ -18,9 +18,10 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 > [!CAUTION]
 > **先核对固件，停稳并挂入 P 挡后再操作。** 项目适配基线为 **AMD MCU3 · 固件 `2026.26.200.11` · 内核 `5.4.302-INFOZ`**。其他固件、Intel MCU2 或 OTA 更新后的车机，请先重新核对兼容性，切勿直接套用原有补丁或偏移。v3.6.0 延续 v3.5.2 的本地回归（含 `libasound` 预加载、完整固件清理、原生弹窗样式、Apple Music 解除静音与凭据脱敏）。
 >
-> $${\color{red}\textbf{300 车机必须参考：}}$$ [200.11 所有 SO/二进制偏移清单与 300 车机 AI 适配提示词 →](./docs/PORTING_300_OFFSETS.md)（严禁直接套用 200.11 偏移量）。
+> **300 车机请先阅读适配指南。** [200.11 所有 SO/二进制偏移清单与 300 车机 AI 适配提示词 →](./docs/PORTING_300_OFFSETS.md)。请勿直接套用 200.11 的偏移量。
 >
-> $${\color{red}\textbf{凡涉及 .so 文件与 LD\_PRELOAD 的功能，300 车机必须先核对符号/Build ID/偏移量再启用：}}$$
+> **300 车机启用涉及 `.so` 或 `LD_PRELOAD` 的功能前，必须逐项核对符号、Build ID 和偏移量。**
+>
 > - **`LD_PRELOAD` 劫持库**：`libteslahook.so`（33 个导出符号，覆盖地区解锁、Apple Music 歌词、挡内全屏、FSD 完整能力含 `hasFsdDestinationBehavior`、全量摄像头）、`libunbuf.so`（`fwrite`）。
 > - **Qt / 原生二进制补丁**：`libQtCarGUI.so.1.0.0`、`libQtCarMediaV2.so.1.0.0`、`libQtCarUtils.so.1.0.0`、`libQtCarVAPI.so.1.0.0`、`QtCarServer`、`webrtc-comms`、`dashcamd`、`car-assist`、`libApVizGodot.so.1.0.0`（SR 增强）。
 > - **CarPlay 原生视图**：`libAllPlayView.so` 强绑定 200.11 Qt 库 Build ID，300 车机必须基于对应固件库重新构建。
