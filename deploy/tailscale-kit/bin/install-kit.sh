@@ -100,8 +100,8 @@ phase starting
 sh "$bin/start-tailscaled.sh" 5>&- || fail '启动失败'
 # Runit can report an up service before tailscaled opens its local API socket.
 attempt=0
-while [ ! -S "$run/tailscaled.sock" ] && [ "$attempt" -lt 40 ]; do
-    sleep 0.25
+while [ ! -S "$run/tailscaled.sock" ] && [ "$attempt" -lt 10 ]; do
+    sleep 1
     attempt=$((attempt+1))
 done
 [ -S "$run/tailscaled.sock" ] || fail '服务套接字未就绪'

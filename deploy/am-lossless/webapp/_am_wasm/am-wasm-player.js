@@ -33,7 +33,7 @@
 
   function callFlacWorker(op, payload, transfer) {
     if (!flacWorker) {
-      flacWorker = new Worker("/_am_wasm/flac/transcode-worker.js?v=tl-3.6.3-rc2");
+      flacWorker = new Worker("/_am_wasm/flac/transcode-worker.js?v=tl-3.6.3");
       flacWorker.onmessage = function (e) {
         var d = e.data || {};
         var p = flacPending.get(d.id);
@@ -701,7 +701,7 @@
     if (dlDolby) {
       var dSegs = track.segments || [];
       if (!dSegs.length) throw new Error("无可用杜比分片");
-      var ec3Worker = new Worker("/_am_wasm/ec3/decode-worker.js?v=tl-3.6.3-rc2");
+      var ec3Worker = new Worker("/_am_wasm/ec3/decode-worker.js?v=tl-3.6.3");
       var ec3Seq = 0;
       function callEc3(payload, transfer) {
         return new Promise(function (resolve, reject) {
@@ -894,7 +894,7 @@
     }
 
     // 使用独立 Worker 进行下载转码，不干扰当前播放
-    var dlWorker = new Worker("/_am_wasm/flac/transcode-worker.js?v=tl-3.6.3-rc2");
+    var dlWorker = new Worker("/_am_wasm/flac/transcode-worker.js?v=tl-3.6.3");
     var wSeq = 0;
     function callDlWorker(op, payload, transfer) {
       return new Promise(function (resolve, reject) {

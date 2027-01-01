@@ -1,5 +1,17 @@
 # 更新日志 (Changelog)
 
+## 3.6.3
+
+正式发布版本（汇总 `v3.6.3-rc1` / `v3.6.3-rc2` 并完成代码审查加固）：
+
+- **升级与恢复加固**：
+  - `deploy/cockpit-supervisor.sh` 的 `upgrade_lock_active()` 同步检查 `pid` 与 `worker.pid`，与控制台 `lockActive()` 和恢复锁逻辑保持一致，避免父进程意外退出时误判锁失效。
+  - `deploy/package-transaction.mjs` 的 `committed` 恢复分支在清理备份前校验 `base/release.json` 存在且 `build` 与 `journal.newBuild` 一致，防止异常中断后误删备份。
+  - `deploy/tailscale-kit/bin/install-kit.sh` 等待 `tailscaled.sock` 改为兼容 BusyBox 的整数 `sleep 1`（最多 10s）。
+- **XPin 多工具共存**：安装与 Gemini 启动不再自动修改 XPin，保留第三方助手、状态及临时文件；需要替换原厂组件的可选补丁在检测到 XPin 时拒绝盲改。
+- **独立网络服务模板**：提供默认停用的 `teslalab-tailscale` 与 `teslalab-sshd` runit 模板，识别外部 PID 并保留现有连接。
+- **300 车机适配文档**：新增 [docs/PORTING_300_OFFSETS.md](./docs/PORTING_300_OFFSETS.md)，汇总 200.11 基线所有 `.so` / 二进制偏移与 `LD_PRELOAD` 符号清单，并附 300 车机 AI 自动定位适配提示词。
+
 ## 3.6.3-rc2
 
 - 升级切换前写入持久事务日志。升级子进程被终止后，由协调进程恢复旧目录和运行文件。整机断电或两个进程同时终止时可从本地候选包运行恢复入口。

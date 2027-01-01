@@ -23,7 +23,9 @@ try {
     const status = () => fs.readFile(statusPath, 'utf8').then(JSON.parse);
     for (const dir of [base, candidate, run]) await fs.mkdir(dir, {recursive: true});
     await fs.writeFile(path.join(base, 'installed'), 'old');
+    await fs.writeFile(path.join(base, 'release.json'), JSON.stringify({build: 'old'}));
     await fs.writeFile(path.join(candidate, 'installed'), 'new');
+    await fs.writeFile(path.join(candidate, 'release.json'), JSON.stringify({build: 'new'}));
     await fs.writeFile(target, 'old runtime');
     const previousInode = (await fs.stat(target)).ino;
     const simulatedSsh = path.join(fixture, 'ssh.settings');

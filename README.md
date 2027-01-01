@@ -2,19 +2,14 @@
 
 TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用、查看车辆配置和排查连接问题。
 
-**[下载 v3.6.2](https://github.com/mymolasses/teslalab/releases/tag/v3.6.2)** · [项目须知](#项目须知) · [AI 辅助安装](#ai-辅助安装与适配提示词一键复制发给你的-ai) · [功能概况](#功能概况) · [界面预览](#界面预览) · [FSD 降级处理](#fsd) · [无线网络排查](#无线网络排查) · [功能清单](#功能清单) · [构建与发布](#构建与发布) · [更新日志](./CHANGELOG.md) · [友情链接](#友情链接与致谢)
+**[下载 v3.6.3](https://github.com/mymolasses/teslalab/releases/tag/v3.6.3)** · [项目须知](#项目须知) · [AI 辅助安装](#ai-辅助安装与适配提示词一键复制发给你的-ai) · [功能概况](#功能概况) · [界面预览](#界面预览) · [FSD 降级处理](#fsd) · [无线网络排查](#无线网络排查) · [功能清单](#功能清单) · [构建与发布](#构建与发布) · [更新日志](./CHANGELOG.md) · [友情链接](#友情链接与致谢)
 
 ## 近期更新
 
+- **v3.6.3** 合入事务升级与中断恢复加固、XPin 多工具共存、独立 Tailscale/SSH 模板，并补充 300 车机 `.so` / `LD_PRELOAD` 适配文档。[完整发布说明](https://github.com/mymolasses/teslalab/releases/tag/v3.6.3)
 - **v3.6.2** 优化 XPin 多工具共存，安装主流程与 Gemini 启动不再自动修改 XPin，并保留车机已有的 `/home/tesla/xpin_register.sh`（在线升级不覆盖也不删除旧版）。[完整发布说明](https://github.com/mymolasses/teslalab/releases/tag/v3.6.2)
 - **v3.6.1** 将部分导航算路、定位和充电站地图开关恢复为原厂设置，降低长途导航时内存暴涨、界面重启和地图卡顿的风险。[完整发布说明](https://github.com/mymolasses/teslalab/releases/tag/v3.6.1)
 - **v3.6.0** 新增 USB 有线 CarPlay，继续支持无线 CarPlay。[完整发布说明](https://github.com/mymolasses/teslalab/releases/tag/v3.6.0)
-
-## 整包在线升级（开发版）
-
-从正式版 v3.6.2 首次接入时，将候选包解压到独立目录，保留正在运行的安装目录。从解压目录运行 `sh deploy/install-cockpit.sh --bootstrap-upgrade`，由当前守护进程重载 Web 控制台。之后停稳挂入 P 挡，在车机 TeslaLab 侧栏点击「升级」，确认后查询 GitHub 最新正式版并校验安装包。若新版本启动检查失败，恢复旧发布目录、控制台文件及服务。升级只重载 Web 控制台，保留 supervisor、现有 SSH、Tailscale、XPin 状态和挂载。Supervisor 的新版代码在下次正常启动时生效。正在运行的独立组件沿用旧实例，组件管理器和需要重新挂载的内容仍由各自安装流程处理。
-
-发布管理文件若有本地改动，或新版修改了车机启动入口，在线升级会在切换前停止。当前实现已通过本地故障注入测试，尚未随正式包发布或实车验证。
 
 ## 项目须知
 
@@ -22,6 +17,13 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 
 > [!CAUTION]
 > **先核对固件，停稳并挂入 P 挡后再操作。** 项目适配基线为 **AMD MCU3 · 固件 `2026.26.200.11` · 内核 `5.4.302-INFOZ`**。其他固件、Intel MCU2 或 OTA 更新后的车机，请先重新核对兼容性，切勿直接套用原有补丁或偏移。v3.6.0 延续 v3.5.2 的本地回归（含 `libasound` 预加载、完整固件清理、原生弹窗样式、Apple Music 解除静音与凭据脱敏）。
+>
+> $${\color{red}\textbf{300 车机必须参考：}}$$ [200.11 所有 SO/二进制偏移清单与 300 车机 AI 适配提示词 →](./docs/PORTING_300_OFFSETS.md)（严禁直接套用 200.11 偏移量）。
+>
+> $${\color{red}\textbf{凡涉及 .so 文件与 LD\_PRELOAD 的功能，300 车机必须先核对符号/Build ID/偏移量再启用：}}$$
+> - **`LD_PRELOAD` 劫持库**：`libteslahook.so`（33 个导出符号，覆盖地区解锁、Apple Music 歌词、挡内全屏、FSD 完整能力含 `hasFsdDestinationBehavior`、全量摄像头）、`libunbuf.so`（`fwrite`）。
+> - **Qt / 原生二进制补丁**：`libQtCarGUI.so.1.0.0`、`libQtCarMediaV2.so.1.0.0`、`libQtCarUtils.so.1.0.0`、`libQtCarVAPI.so.1.0.0`、`QtCarServer`、`webrtc-comms`、`dashcamd`、`car-assist`、`libApVizGodot.so.1.0.0`（SR 增强）。
+> - **CarPlay 原生视图**：`libAllPlayView.so` 强绑定 200.11 Qt 库 Build ID，300 车机必须基于对应固件库重新构建。
 
 - **安装前**记录原版本和已启用模块，保存原始配置、旧安装包和回滚步骤。服务重载可能中断界面、音频或远程连接，请预留本地恢复方式。
 - **升级后**点击首页版本号，核对前端、后端和构建编号。先确认原生功能正常，再逐项验证新增功能。
@@ -34,7 +36,7 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 #### AI 辅助安装与适配提示词（一键复制发给你的 AI）
 
 ```text
-请参考 GitHub 仓库 https://github.com/mymolasses/teslalab 的最新代码与 Release（当前 v3.6.2），辅助我完成车机端的安全性检查、适配分析与安装。请严格按以下原则执行：
+请参考 GitHub 仓库 https://github.com/mymolasses/teslalab 的最新代码与 Release（当前 v3.6.3），辅助我完成车机端的安全性检查、适配分析与安装。请严格按以下原则执行：
 
 1. 【先只读分析，未经我确认不要写入】
    - 先读取我车机的固件版本、MCU 架构（AMD/Intel）、内核版本、当前 XPIN 状态、当前已挂载/已修改的 bind-mount 列表与 runit 服务状态。
@@ -117,11 +119,11 @@ hostname = owner-api.vn.cloud.tesla.cn
 
 | 使用场景 | 下载 | 包含内容 |
 | --- | --- | --- |
-| 日常升级或已安装 Tailscale | [轻量版 · 约 11 MB](https://github.com/mymolasses/teslalab/releases/download/v3.6.2/root-cockpit-deploy-3.6.2.tar.gz) | 主程序和管理脚本，支持按需下载组件 |
-| 离线安装并使用 Tailscale | [完整版 · 约 50 MB](https://github.com/mymolasses/teslalab/releases/download/v3.6.2/root-cockpit-full-3.6.2.tar.gz) | 轻量版全部内容及两个 Tailscale 程序 |
-| 已装 3.6.2 轻量版，想离线补装 | [Tailscale 独立包 · 约 39 MB](https://github.com/mymolasses/teslalab/releases/download/v3.6.2/root-cockpit-tailscale-kit-3.6.2.tar.gz) | 仅用于补装，不能单独安装 TeslaLab |
+| 日常升级或已安装 Tailscale | [轻量版 · 约 11 MB](https://github.com/mymolasses/teslalab/releases/download/v3.6.3/root-cockpit-deploy-3.6.3.tar.gz) | 主程序和管理脚本，支持按需下载组件 |
+| 离线安装并使用 Tailscale | [完整版 · 约 50 MB](https://github.com/mymolasses/teslalab/releases/download/v3.6.3/root-cockpit-full-3.6.3.tar.gz) | 轻量版全部内容及两个 Tailscale 程序 |
+| 已装 3.6.3 轻量版，想离线补装 | [Tailscale 独立包 · 约 39 MB](https://github.com/mymolasses/teslalab/releases/download/v3.6.3/root-cockpit-tailscale-kit-3.6.3.tar.gz) | 仅用于补装，不能单独安装 TeslaLab |
 
-主程序二选一。下载后请核对 [SHA256 清单](https://github.com/mymolasses/teslalab/releases/download/v3.6.2/PACKAGES.sha256)。[离线补装步骤](#离线补装-tailscale)
+主程序二选一。下载后请核对 [SHA256 清单](https://github.com/mymolasses/teslalab/releases/download/v3.6.3/PACKAGES.sha256)。[离线补装步骤](#离线补装-tailscale)
 
 <a name="fsd"></a><a name="fsd-"></a>
 
@@ -398,7 +400,7 @@ TeslaLab 复用车机原生 Grok 的入口与界面。可在该界面使用以�
 离线补装时，将独立包放到有足够剩余空间的持久存储，并使用 3.6.0 已安装的管理脚本。不要把组件包直接解压覆盖主程序的发布清单。
 
 ```sh
-sh /home/tesla/tailscale-kit/bin/install-kit.sh --offline /home/tesla/root-cockpit-tailscale-kit-3.6.2.tar.gz
+sh /home/tesla/tailscale-kit/bin/install-kit.sh --offline /home/tesla/root-cockpit-tailscale-kit-3.6.3.tar.gz
 ```
 
 补装会启动服务。首次登录需授权，SSH 仅在已配置公钥时启动。状态、密钥和已有配置保留。网络下载源继续复用固定版本 1.106.6，在线与离线使用同一份程序哈希清单。

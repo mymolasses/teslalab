@@ -214,11 +214,17 @@ trim_log() {
 upgrade_lock_active() {
     _lk="$RUN_DIR/package-upgrade.lock"
     [ -d "$_lk" ] || return 1
-    if [ -r "$_lk/pid" ]; then
-        _lpid=$(tr -dc '0-9' < "$_lk/pid" 2>/dev/null || true)
-        if [ -n "$_lpid" ] && kill -0 "$_lpid" 2>/dev/null; then
-            return 0
+    _has_pid=0
+    for _owner in pid worker.pid; do
+        if [ -r "$_lk/$_owner" ]; then
+            _has_pid=1
+            _lpid=$(tr -dc '0-9' < "$_lk/$_owner" 2>/dev/null || true)
+            if [ -n "$_lpid" ] && kill -0 "$_lpid" 2>/dev/null; then
+                return 0
+            fi
         fi
+    done
+    if [ "$_has_pid" -eq 1 ]; then
         rm -rf "$_lk" 2>/dev/null || true
         return 1
     fi

@@ -54,7 +54,14 @@ export async function recoverPackageTransaction({base, work, recover, healthy, v
   const previous = path.join(work, 'previous');
   const candidate = path.join(work, 'candidate');
   const committed = journal.phase === 'committed';
-  if (journal.phase !== 'prepared' && !committed) {
+  if (committed) {
+    const manifestFile = path.join(base, 'release.json');
+    if (!await exists(manifestFile)) throw Error('已提交目录缺少 release.json，保留全部备份');
+    const manifest = JSON.parse(await fs.readFile(manifestFile, 'utf8'));
+    if (journal.newBuild && manifest.build !== journal.newBuild) {
+      throw Error('已提交目录构建号不匹配，保留全部备份');
+    }
+  } else if (journal.phase !== 'prepared') {
     if (await exists(previous)) {
       if (await exists(base)) {
         if (await exists(candidate)) throw Error('升级候选目录状态不明，保留全部备份');

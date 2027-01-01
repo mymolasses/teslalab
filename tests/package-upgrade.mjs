@@ -31,7 +31,9 @@ try {
     const tailscale = path.join(fixture, 'tailscaled.state');
     for (const directory of [base, candidate, runtime]) await fs.mkdir(directory, { recursive: true });
     await fs.writeFile(path.join(base, 'version'), 'old-build');
+    await fs.writeFile(path.join(base, 'release.json'), JSON.stringify({build: 'old-build'}));
     await fs.writeFile(path.join(candidate, 'version'), 'new-build');
+    await fs.writeFile(path.join(candidate, 'release.json'), JSON.stringify({build: 'new-build'}));
     await fs.mkdir(path.join(base, 'local'), { mode: 0o700 });
     await fs.writeFile(path.join(base, 'local', 'settings.json'), '{"theme":"dark"}', { mode: 0o600 });
     await preserveLocalFiles(base, candidate, { files: {version: 'a'.repeat(64)} }).then(
