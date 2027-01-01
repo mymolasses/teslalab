@@ -29,22 +29,14 @@ file_sha() {
 
 register_xpin_lib() {
     _lib="$1"
-    for _helper in /run/cockpit/scripts/xpin_register.sh /home/tesla/xpin_register.sh; do
+    for _helper in /home/tesla/xpin_register.sh /run/cockpit/scripts/xpin_register.sh; do
         if [ -x "$_helper" ]; then
             /bin/sh "$_helper" "$_lib" && return 0
+            return $?
         fi
     done
-    _ino=$(stat -c '%i' "$_lib" 2>/dev/null || ls -i "$_lib" 2>/dev/null | awk '{print $1}' || echo "0")
-    if grep -qxF "${_lib}:${_ino}" "$XPIN_LEDGER" 2>/dev/null; then
-        return 0
-    fi
-    printf '%s\n' "$_lib" > /run/xpin_libs.list
-    printf '%s' "$XPIN_ADD_B64" | base64 -d > /run/xpin_add_sr
-    chmod 0755 /run/xpin_add_sr
-    if /run/xpin_add_sr >/dev/null 2>&1; then
-        printf '%s:%s\n' "$_lib" "$_ino" >> "$XPIN_LEDGER" 2>/dev/null || true
-    fi
-    rm -f /run/xpin_add_sr /run/xpin_libs.list
+    echo "XPIN_REGISTER_RC=1 (missing xpin_register.sh)" >&2
+    return 1
 }
 
 apply_blob_patch() {

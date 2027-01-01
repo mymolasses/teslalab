@@ -93,10 +93,10 @@ if [ ! -x /tmp/allplay-tesla/restart_media.sh ] || ! cmp -s "$SRC_DIR/restart_me
 fi
 
 if [ "$NEED_XPIN" = 1 ]; then
-    if [ -x /run/cockpit/scripts/xpin_register.sh ]; then
-        /bin/sh /run/cockpit/scripts/xpin_register.sh /tmp/allplay-tesla/bin/* /tmp/allplay-tesla/inject/* /tmp/allplay-tesla/apps/AllPlayView/libAllPlayView.so || true
-    elif [ -x /home/tesla/xpin_register.sh ]; then
+    if [ -x /home/tesla/xpin_register.sh ]; then
         /bin/sh /home/tesla/xpin_register.sh /tmp/allplay-tesla/bin/* /tmp/allplay-tesla/inject/* /tmp/allplay-tesla/apps/AllPlayView/libAllPlayView.so || true
+    elif [ -x /run/cockpit/scripts/xpin_register.sh ]; then
+        /bin/sh /run/cockpit/scripts/xpin_register.sh /tmp/allplay-tesla/bin/* /tmp/allplay-tesla/inject/* /tmp/allplay-tesla/apps/AllPlayView/libAllPlayView.so || true
     fi
 fi
 

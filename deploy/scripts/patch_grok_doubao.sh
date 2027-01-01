@@ -53,9 +53,12 @@ count_patched() {
 
 register_xpin() {
     _target="$1"
-    for _helper in /run/cockpit/scripts/xpin_register.sh /home/tesla/xpin_register.sh; do
+    for _helper in /home/tesla/xpin_register.sh /run/cockpit/scripts/xpin_register.sh; do
         if [ -x "$_helper" ]; then
             /bin/sh "$_helper" "$_target" && echo "XPIN_REGISTER_RC=0" && return 0
+            _rc=$?
+            echo "XPIN_REGISTER_RC=${_rc}"
+            return $_rc
         fi
     done
     echo "XPIN_REGISTER_RC=1 (missing xpin_register.sh)" >&2

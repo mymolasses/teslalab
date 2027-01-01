@@ -558,40 +558,17 @@ is_mounted() {
 }
 
 register_xpin_exceptions() {
-    # 传入一个或多个文件路径，使用统一助手或内嵌静态 xpin_add 注册进内核 XPin 白名单并恢复 XPIN=1
-    for _helper in /run/cockpit/scripts/xpin_register.sh /home/tesla/xpin_register.sh; do
+    # 统一委托 xpin_register.sh（优先 /home/tesla/xpin_register.sh，兼容第三方自定义助手）
+    for _helper in /home/tesla/xpin_register.sh /run/cockpit/scripts/xpin_register.sh; do
         if [ -x "$_helper" ]; then
             /bin/sh "$_helper" "$@" && echo "XPIN_REGISTER_RC=0" && return 0
+            _rc=$?
+            echo "XPIN_REGISTER_RC=${_rc}"
+            return $_rc
         fi
     done
-    (
-        exec 8>/run/xpin.lock
-        flock -w 15 8 || exit 1
-        _need=0
-        _list="/run/xpin_libs.list"
-        printf '## XPin Exceptions List\n' > "$_list"
-        for _p in "$@"; do
-            _ino=$(stat -c '%i' "$_p" 2>/dev/null || ls -i "$_p" 2>/dev/null | awk '{print $1}' || echo "0")
-            if ! grep -qxF "${_p}:${_ino}" "$XPIN_LEDGER" 2>/dev/null; then
-                printf '%s\n' "$_p" >> "$_list"
-                _need=1
-            fi
-        done
-        if [ "$_need" -eq 0 ]; then
-            rm -f "$_list"
-            exit 0
-        fi
-        _bin="/run/xpin_add_ru.$$"
-        printf '%s' "$XPIN_ADD_B64" | base64 -d > "$_bin"
-        chmod 0755 "$_bin"
-        _old_xpin=$(cat "$XPIN_ENFORCE" 2>/dev/null || echo "1")
-        echo 0 > "$XPIN_ENFORCE" 2>/dev/null || true
-        "$_bin" || true
-        _rc=$?
-        echo "${_old_xpin:-1}" > "$XPIN_ENFORCE" 2>/dev/null || echo 1 > "$XPIN_ENFORCE" 2>/dev/null || true
-        rm -f "$_bin" "$_list"
-        echo "XPIN_REGISTER_RC=${_rc}"
-    )
+    echo "XPIN_REGISTER_RC=1 (missing xpin_register.sh)" >&2
+    return 1
 }
 
 if [ "$MODE" = "--status" ]; then

@@ -1,5 +1,13 @@
 # 更新日志 (Changelog)
 
+## 3.6.2
+
+- **XPin 多工具共存与安装冲突修复**：
+  - 安装主流程与 Gemini 启动不再自动修改 XPin 状态（合入 `80357e1` 并首次随正式安装包发布），保留车机已有的 `/home/tesla/xpin_register.sh`。
+  - 统一 XPin 注册入口：清理 `install_teslahook.sh`、`patch_am_native.sh`、`patch_dashcam_limit.sh`、`patch_region_unlock.sh`、`patch_sr_enhance.sh` 内的内联注册重复代码；全部模块（含 `patch_grok_doubao.sh`、`start_allplay.sh`、`start_remote_screen.sh`）改为优先调用 `/home/tesla/xpin_register.sh`，其次 `/run/cockpit/scripts/xpin_register.sh`。
+  - `deploy/scripts/xpin_register.sh` 锁内备份并恢复已有 `/run/xpin_libs.list`，避免覆盖第三方工具的临时列表；新增可选保留清单 `/home/tesla/xpin_preserve.list`（每行一个绝对路径，`#` 开头注释），提交新白名单时自动合并保留第三方路径。
+  - 全程不读取 `/sys/kernel/security/xpin/exceptions`，仅在有新增未注册文件时于 `flock` 互斥锁内临时切换并按原值恢复 `enforce`。
+
 ## 3.6.1
 
 ### 实车故障与影响

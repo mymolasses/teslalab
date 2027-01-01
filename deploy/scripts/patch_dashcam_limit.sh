@@ -50,31 +50,16 @@ decode_patched_hours() {
 
 register_xpin() {
     _target="$1"
-    for _helper in /run/cockpit/scripts/xpin_register.sh /home/tesla/xpin_register.sh; do
+    for _helper in /home/tesla/xpin_register.sh /run/cockpit/scripts/xpin_register.sh; do
         if [ -x "$_helper" ]; then
             /bin/sh "$_helper" "$_target" && echo "XPIN_REGISTER_RC=0" && return 0
+            _rc=$?
+            echo "XPIN_REGISTER_RC=${_rc}"
+            return $_rc
         fi
     done
-    (
-        exec 8>/run/xpin.lock
-        flock -w 15 8 || exit 1
-        _ino=$(stat -c '%i' "$_target" 2>/dev/null || ls -i "$_target" 2>/dev/null | awk '{print $1}' || echo "0")
-        if grep -qxF "${_target}:${_ino}" "$XPIN_LEDGER" 2>/dev/null; then
-            exit 0
-        fi
-        _list="/run/xpin_libs.list"
-        _bin="/run/xpin_add_dc.$$"
-        printf '## XPin Exceptions List\n%s\n' "$_target" > "$_list"
-        printf '%s' "$XPIN_ADD_B64" | base64 -d > "$_bin"
-        chmod 0755 "$_bin"
-        _old=$(cat "$XPIN_ENFORCE" 2>/dev/null || echo "1")
-        echo 0 > "$XPIN_ENFORCE" 2>/dev/null || true
-        "$_bin" || true
-        _rc=$?
-        echo "${_old:-1}" > "$XPIN_ENFORCE" 2>/dev/null || echo 1 > "$XPIN_ENFORCE" 2>/dev/null || true
-        rm -f "$_bin" "$_list"
-        echo "XPIN_REGISTER_RC=${_rc}"
-    )
+    echo "XPIN_REGISTER_RC=1 (missing xpin_register.sh)" >&2
+    return 1
 }
 
 if [ "$MODE" = "--status" ]; then

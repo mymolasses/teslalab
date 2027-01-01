@@ -44,27 +44,15 @@ proc_has_hook() {
 }
 
 register_xpin() {
-    # 参照 allplay-tesla：XPin 按 inode 放行，每次部署必须对当前 inode 执行 ioctl 导入，不按文件名跳过
     _p="$1"
-    for _helper in /run/cockpit/scripts/xpin_register.sh /home/tesla/xpin_register.sh; do
+    for _helper in /home/tesla/xpin_register.sh /run/cockpit/scripts/xpin_register.sh; do
         if [ -x "$_helper" ]; then
             /bin/sh "$_helper" "$_p" && return 0
+            return $?
         fi
     done
-    (
-        exec 8>/run/xpin.lock
-        flock -w 15 8 || exit 1
-        _list="/run/xpin_libs.list"
-        _bin="/run/xpin_add_hk.$$"
-        printf '## XPin Exceptions List\n%s\n' "$_p" > "$_list"
-        printf '%s' "$XPIN_ADD_B64" | base64 -d > "$_bin"
-        chmod 0755 "$_bin"
-        _old=$(cat "$XPIN_ENFORCE" 2>/dev/null || echo "1")
-        echo 0 > "$XPIN_ENFORCE" 2>/dev/null || true
-        "$_bin" || true
-        echo "${_old:-1}" > "$XPIN_ENFORCE" 2>/dev/null || echo 1 > "$XPIN_ENFORCE" 2>/dev/null || true
-        rm -f "$_bin" "$_list"
-    )
+    echo "XPIN_REGISTER_RC=1 (missing xpin_register.sh)" >&2
+    return 1
 }
 
 if [ "$MODE" = "--status" ]; then

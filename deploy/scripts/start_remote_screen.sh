@@ -81,10 +81,10 @@ fi
 stop_all
 if [ ! -x "$RTC_BIN" ] || ! cmp -s "$RTC_SRC" "$RTC_BIN" 2>/dev/null; then
     cp -f "$RTC_SRC" "$RTC_BIN.new" && chmod 0755 "$RTC_BIN.new" && mv -f "$RTC_BIN.new" "$RTC_BIN" || exit 1
-    if [ -x /run/cockpit/scripts/xpin_register.sh ]; then
-        /bin/sh /run/cockpit/scripts/xpin_register.sh "$RTC_BIN" >/dev/null 2>&1 || true
-    elif [ -f /home/tesla/xpin_register.sh ]; then
+    if [ -x /home/tesla/xpin_register.sh ]; then
         /bin/sh /home/tesla/xpin_register.sh "$RTC_BIN" >/dev/null 2>&1 || true
+    elif [ -f /run/cockpit/scripts/xpin_register.sh ]; then
+        /bin/sh /run/cockpit/scripts/xpin_register.sh "$RTC_BIN" >/dev/null 2>&1 || true
     fi
 fi
 
