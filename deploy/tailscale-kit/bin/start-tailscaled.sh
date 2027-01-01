@@ -48,7 +48,12 @@ case "${1:-}" in
         touch "$MANUAL_STOP" || { echo "cannot record manual stop" >&2; exit 1; }
         stop_daemon
         exit $? ;;
-    --restart) rm -f "$MANUAL_STOP" || exit 1; stop_daemon || exit 1; pid="" ;;
+    --restart)
+        # Check the existing binaries before interrupting a working connection.
+        /bin/sh "$DIR/bin/stage-bins.sh" 7>&- || exit 1
+        rm -f "$MANUAL_STOP" || exit 1
+        stop_daemon || exit 1
+        pid="" ;;
     --foreground) [ ! -f "$MANUAL_STOP" ] || exit 0 ;;
     "") rm -f "$MANUAL_STOP" || exit 1 ;;
     *) exit 2 ;;
@@ -61,8 +66,8 @@ if ts_owned "$pid"; then
     echo "tailscaled already running (pid $pid)"
     exit 0
 fi
-if [ -S "$SOCK" ] && pidof tailscaled >/dev/null 2>&1; then
-    echo "existing socket without confirmed PID"; exit 1
+if pidof tailscaled >/dev/null 2>&1; then
+    echo "existing tailscaled without confirmed ownership, keeping it"; exit 1
 fi
 rm -f "$SOCK" "$PIDF"
 /bin/sh "$DIR/bin/stage-bins.sh" 7>&- || exit 1

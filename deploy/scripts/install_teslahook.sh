@@ -17,8 +17,6 @@ HOOK_MOUNT="/usr/lib/libsyslog-ratelimited.so"
 JEMALLOC_ORIG="/etc/jemalloc.env"
 JEMALLOC_RUN="/run/jemalloc.env"
 XPIN_ENFORCE="/sys/kernel/security/xpin/enforce"
-XPIN_LEDGER="/run/.xpin_registered"
-XPIN_ADD_B64="f0VMRgIBAQAAAAAAAAAAAAIAPgABAAAAeABAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAEAAOAABAAAAAAAAAAEAAAAFAAAAAAAAAAAAAAAAAEAAAAAAAAAAQAAAAAAABAEAAAAAAAAEAQAAAAAAAAAQAAAAAAAASIPsELgCAAAASI09RgAAADH2MdIPBYXAeDOJBCS4AgAAAEiNPUEAAAC+AgAAADHSDwWFwHgXice4EAAAAL4BWARASIniDwWFwHkC99iJx7g8AAAADwUvcnVuL3hwaW5fbGlicy5saXN0AC9zeXMva2VybmVsL3NlY3VyaXR5L3hwaW4vY29udHJvbAA="
 
 HOOK_SRC=""
 for cand in \
@@ -41,18 +39,6 @@ is_mounted() {
 proc_has_hook() {
     _pid=$(pidof "$1" 2>/dev/null | awk '{print $1}')
     [ -n "$_pid" ] && grep -qE "libteslahook\.so|libsyslog-ratelimited\.so" "/proc/${_pid}/maps" 2>/dev/null
-}
-
-register_xpin() {
-    _p="$1"
-    for _helper in /home/tesla/xpin_register.sh /run/cockpit/scripts/xpin_register.sh; do
-        if [ -x "$_helper" ]; then
-            /bin/sh "$_helper" "$_p" && return 0
-            return $?
-        fi
-    done
-    echo "XPIN_REGISTER_RC=1 (missing xpin_register.sh)" >&2
-    return 1
 }
 
 if [ "$MODE" = "--status" ]; then
@@ -84,22 +70,24 @@ if [ "$MODE" = "--restore" ]; then
 fi
 
 if [ "$MODE" = "--apply" ]; then
+    if [ -e "$XPIN_ENFORCE" ]; then
+        echo "当前车机由 XPin 管理执行权限，无法确认替换文件已获授权，保留现有服务。" >&2
+        exit 1
+    fi
     [ -n "$HOOK_SRC" ] || { echo "libteslahook.so not found"; exit 1; }
-    _replaced=0
     if [ "$HOOK_SRC" != "$HOOK_RUN" ]; then
         if [ ! -f "$HOOK_RUN" ] || ! cmp -s "$HOOK_SRC" "$HOOK_RUN" 2>/dev/null; then
             # 原子替换新 inode，绝不原地截断覆写已被 QtCar mmap 的 .so（防 SIGBUS）
             _tmp="${HOOK_RUN}.tmp.$$"
             cp -f "$HOOK_SRC" "$_tmp"
             chmod 0755 "$_tmp"
-            register_xpin "$_tmp"
+
             is_mounted "$HOOK_MOUNT" && umount -l "$HOOK_MOUNT" 2>/dev/null || true
             mv -f "$_tmp" "$HOOK_RUN"
-            _replaced=1
         fi
     fi
     chmod 0755 "$HOOK_RUN"
-    [ "$_replaced" -eq 1 ] || register_xpin "$HOOK_RUN"
+
 
     # 通过 bind-mount 暴露到 AppArmor 允许的 /usr/lib/libsyslog-ratelimited.so（生产固件未启用该库）
     if ! is_mounted "$HOOK_MOUNT"; then

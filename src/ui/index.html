@@ -717,6 +717,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
           <span class="brand-ver" id="appVerTag">v3.6.2</span>
         </div>
       </div>
+      <button class="btn sm" id="packageUpgradeButton" onclick="upgradeTeslaLab()">升级</button>
       <button class="side-toggle-btn" onclick="toggleSidebar()" title="收起侧栏">
         <svg class="nav-ico" style="width:18px;height:18px;" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
@@ -1750,6 +1751,61 @@ function logAction(msg) {
   const prev = document.getElementById('actionLogPreview');
   if (prev) prev.textContent = '[' + ts + '] ' + String(msg || '').split('\n')[0];
 }
+
+let packageUpgradePoll;
+async function packageUpgradeStatus() {
+  const res = await fetch('/api/package-upgrade', { cache: 'no-store' });
+  if (!res.ok) throw Error('仅支持从车机本地控制台升级');
+  return res.json();
+}
+async function watchPackageUpgrade() {
+  clearTimeout(packageUpgradePoll);
+  const button = document.getElementById('packageUpgradeButton');
+  try {
+    const state = await packageUpgradeStatus();
+    if (state.busy) {
+      button.disabled = true;
+      button.textContent = '升级中';
+      packageUpgradePoll = setTimeout(watchPackageUpgrade, 2500);
+      return;
+    }
+    button.disabled = false;
+    button.textContent = '升级';
+    const labels = { succeeded: '升级完成', rolled_back: '升级失败，已恢复原版本',
+      failed: '升级未完成', current: '已是最新正式版', recovery_required: '回退需要排查' };
+    if (Object.hasOwn(labels, state.phase)) {
+      const key = String(state.time || state.phase);
+      if (sessionStorage.getItem('packageUpgradeResult') !== key) {
+        sessionStorage.setItem('packageUpgradeResult', key);
+        await toast(labels[state.phase] + (state.detail ? ' · ' + state.detail : ''), {skipPopup:true});
+        if (state.phase === 'succeeded') location.reload();
+      }
+    }
+  } catch {
+    if (button.disabled) packageUpgradePoll = setTimeout(watchPackageUpgrade, 2500);
+  }
+}
+async function upgradeTeslaLab() {
+  if (!await askTesla('驻车后检查并安装最新正式版。控制台会短暂重连。', '升级 TeslaLab', '检查并升级')) return;
+  const button = document.getElementById('packageUpgradeButton');
+  button.disabled = true;
+  try {
+    const state = await packageUpgradeStatus();
+    if (!state.busy) {
+      const response = await fetch('/api/package-upgrade', {
+        method: 'POST', headers: { 'X-TeslaLab-Upgrade': state.nonce }
+      });
+      const result = await response.json();
+      if (!result.ok) throw Error(result.error || '无法启动升级');
+    }
+    await watchPackageUpgrade();
+  } catch (error) {
+    button.disabled = false;
+    await toast(error.message, {skipPopup:true});
+  }
+}
+if (location.hostname === '127.0.0.1') void watchPackageUpgrade();
+else document.getElementById('packageUpgradeButton').hidden = true;
 
 const frontendVersion=document.getElementById('appVerTag').textContent.trim();
 let tsWatching=false, syncPending=false, syncSeq=0;

@@ -63,7 +63,6 @@ wifi_start_wait
 
 mkdir -p /tmp/allplay-tesla/bin /tmp/allplay-tesla/inject /tmp/allplay-tesla/apps/AllPlayView
 # Atomic per-file sync (avoids ETXTBSY on running binaries and preserves phone-state)
-NEED_XPIN=0
 sync_dir() {
     src_d="$1"
     dst_d="$2"
@@ -78,7 +77,6 @@ sync_dir() {
         cp -f "$f" "$dst_d/${bn}.new"
         if [ "$mode" = "exec" ] || [ "$bn" = "libAllPlayView.so" ]; then
             chmod 0755 "$dst_d/${bn}.new"
-            NEED_XPIN=1
         fi
         mv -f "$dst_d/${bn}.new" "$dst_d/${bn}"
     done
@@ -90,14 +88,6 @@ if [ ! -x /tmp/allplay-tesla/restart_media.sh ] || ! cmp -s "$SRC_DIR/restart_me
     cp -f "$SRC_DIR/restart_media.sh" /tmp/allplay-tesla/restart_media.sh.new
     chmod 0755 /tmp/allplay-tesla/restart_media.sh.new
     mv -f /tmp/allplay-tesla/restart_media.sh.new /tmp/allplay-tesla/restart_media.sh
-fi
-
-if [ "$NEED_XPIN" = 1 ]; then
-    if [ -x /home/tesla/xpin_register.sh ]; then
-        /bin/sh /home/tesla/xpin_register.sh /tmp/allplay-tesla/bin/* /tmp/allplay-tesla/inject/* /tmp/allplay-tesla/apps/AllPlayView/libAllPlayView.so || true
-    elif [ -x /run/cockpit/scripts/xpin_register.sh ]; then
-        /bin/sh /run/cockpit/scripts/xpin_register.sh /tmp/allplay-tesla/bin/* /tmp/allplay-tesla/inject/* /tmp/allplay-tesla/apps/AllPlayView/libAllPlayView.so || true
-    fi
 fi
 
 # BEGIN dpi projection

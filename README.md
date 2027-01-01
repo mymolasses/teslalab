@@ -6,9 +6,15 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 
 ## 近期更新
 
-- **v3.6.2** 优化 XPin 多工具共存，安装主流程与 Gemini 启动不再自动修改 XPin，并统一各模块注册入口。[完整发布说明](https://github.com/mymolasses/teslalab/releases/tag/v3.6.2)
+- **v3.6.2** 优化 XPin 多工具共存，安装主流程与 Gemini 启动不再自动修改 XPin，并保留车机已有的 `/home/tesla/xpin_register.sh`（在线升级不覆盖也不删除旧版）。[完整发布说明](https://github.com/mymolasses/teslalab/releases/tag/v3.6.2)
 - **v3.6.1** 将部分导航算路、定位和充电站地图开关恢复为原厂设置，降低长途导航时内存暴涨、界面重启和地图卡顿的风险。[完整发布说明](https://github.com/mymolasses/teslalab/releases/tag/v3.6.1)
 - **v3.6.0** 新增 USB 有线 CarPlay，继续支持无线 CarPlay。[完整发布说明](https://github.com/mymolasses/teslalab/releases/tag/v3.6.0)
+
+## 整包在线升级（开发版）
+
+从正式版 v3.6.2 首次接入时，将候选包解压到独立目录，保留正在运行的安装目录。从解压目录运行 `sh deploy/install-cockpit.sh --bootstrap-upgrade`，由当前守护进程重载 Web 控制台。之后停稳挂入 P 挡，在车机 TeslaLab 侧栏点击「升级」，确认后查询 GitHub 最新正式版并校验安装包。若新版本启动检查失败，恢复旧发布目录、控制台文件及服务。升级只重载 Web 控制台，保留 supervisor、现有 SSH、Tailscale、XPin 状态和挂载。Supervisor 的新版代码在下次正常启动时生效。正在运行的独立组件沿用旧实例，组件管理器和需要重新挂载的内容仍由各自安装流程处理。
+
+发布管理文件若有本地改动，或新版修改了车机启动入口，在线升级会在切换前停止。当前实现已通过本地故障注入测试，尚未随正式包发布或实车验证。
 
 ## 项目须知
 
@@ -20,7 +26,7 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 - **安装前**记录原版本和已启用模块，保存原始配置、旧安装包和回滚步骤。服务重载可能中断界面、音频或远程连接，请预留本地恢复方式。
 - **升级后**点击首页版本号，核对前端、后端和构建编号。先确认原生功能正常，再逐项验证新增功能。
 - **日志与配置**请保留在本地。提交 Issue 或向 AI 提问前，先移除 VIN、位置、账号、API Key、SSH 密钥、Tailscale 状态文件和设备证书。
-- **不要采集 XPin 例外列表。** 项目在上述内核上记录过读取 `/sys/kernel/security/xpin/exceptions` 引发崩溃的风险。手动排查和自动诊断脚本都应跳过该文件。项目使用 `/run/.xpin_registered` 记录本次启动的注册信息。
+- **不要采集 XPin 例外列表。** 项目在上述内核上记录过读取 `/sys/kernel/security/xpin/exceptions` 引发崩溃的风险。手动排查和自动诊断脚本都应跳过该文件。
 
 > [!IMPORTANT]
 > **请使用 AI 辅助安装。** 不同车机的固件版本、原厂二进制偏移、已安装组件和现有配置可能存在差异，请勿盲目照搬脚本或直接套用偏移。请将下方提示词完整复制发给你的 AI（配合只读 SSH 或导出的原车文件），让 AI 先比对原车状态、完成适配确认后再分步写入。
@@ -40,7 +46,7 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
    - 如果我的车机原厂版本不一致，请重新反汇编定位对应符号与新偏移，并用 objdump 逐条核对后再给出 patch 方案。
 
 3. 【安全红线】
-   - 全程保持 XPIN=1，严禁读取 /sys/kernel/security/xpin/exceptions（部分 Tesla 内核 open 该伪文件会触发 xpin_sb_collect_exceptions 栈溢出 Kernel Panic），去重请使用本地 /run/.xpin_registered（路径:inode）。
+   - 全程保持 XPIN=1，严禁读取 /sys/kernel/security/xpin/exceptions（部分 Tesla 内核 open 该伪文件会触发 xpin_sb_collect_exceptions 栈溢出 Kernel Panic）。
    - 所有涉及重启 QtCar / QtCarServer 的操作必须先确认车辆处于 P 挡。
    - 不要覆盖我车机已有的 API Key、wrapperToken、Tailscale 登录态、SSH 密钥、cockpit_cfg.json。
 
@@ -248,13 +254,13 @@ Wi-Fi 149 (5745 MHz) · 热点 149 · 同信道
 - **1.2 常驻守护与单项维护**（`cockpit-supervisor.sh`、`tl-service`）
   - `runsvdir-cockpit` 常驻守护，支持 `console` / `music` / `gemini` 独立状态查询、重载与热升级（自动备份与回滚）。
   - `pkill` 安全字符类匹配，避免误杀外部 SSH 会话。
-- **1.3 XPin 安全白名单记账**（`deploy/scripts/xpin_register.sh`）
-  - 使用本地 `/run/.xpin_registered`（`路径:inode`）去重记账，避免读取 `/sys/kernel/security/xpin/exceptions` 带来的内核崩溃风险。
-  - 同文件自动跳过不抢锁不切 `XPIN=0`；覆盖替换或重启后自动补注册。
+- **1.3 本地源码的 XPin 共存调整**
+  - 保留已有第三方注册、辅助脚本和临时文件。启动新组件时使用车机现有的执行策略。需要替换原厂组件的可选补丁在检测到 XPin 时会停止应用，并保留当前服务。
+  - 自动恢复 Tailscale 时复用已有运行文件。控屏升级会先检查候选程序，健康检查失败后恢复原文件及运行状态。源码中的变更尚未打进 v3.6.2 的下载包。
 - **1.4 轻量化发布与一键部署**
   - 主包 `root-cockpit-deploy-<ver>.tar.gz`（**`11M`**），不含 `tailscale` / `tailscaled` 二进制。
   - 独立固定组件包 `tailscale-kit-amd64-1.106.6.tar.gz`（`39M`），按需下载复用。
-  - 安装时保留已有的 `/home/tesla/xpin_register.sh`。Gemini 文件同步和进程启动沿用车机现有的执行策略。 这项调整已合入源码，将随下一版安装包发布。
+  - 安装时保留已有的 `/home/tesla/xpin_register.sh`。Gemini 文件同步和进程启动沿用车机现有的执行策略。
 
 ### 2. FSD 与 APE 智驾管理
 
@@ -375,7 +381,7 @@ TeslaLab 复用车机原生 Grok 的入口与界面。可在该界面使用以�
 - **10.2 抓包与诊断**（`cap_run.sh`）：内置抓包启动与管理。
 - **10.3 Tailscale 与内置 SSH（按需下载）**（`tailscale-kit/`）
   - userspace 模式 `tailscaled` + SOCKS5/HTTP 代理 + 独立 `sshd`（默认 `2222` 端口），二维码登录与节点状态面板。
-  - 未安装二进制时在 TeslaLab 控制台点击「下载安装 Tailscale」自动拉取 `tailscale-kit-amd64-1.106.6.tar.gz`、校验 SHA-256、记账注册 XPin 并自动启动。
+  - 未安装二进制时在 TeslaLab 控制台点击「下载安装 Tailscale」自动拉取 `tailscale-kit-amd64-1.106.6.tar.gz`、校验 SHA-256并尝试启动。
 
 ---
 

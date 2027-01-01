@@ -78,26 +78,75 @@ if [ ! -s "$RTC_SRC" ]; then
     exit 1
 fi
 
-stop_all
-if [ ! -x "$RTC_BIN" ] || ! cmp -s "$RTC_SRC" "$RTC_BIN" 2>/dev/null; then
-    cp -f "$RTC_SRC" "$RTC_BIN.new" && chmod 0755 "$RTC_BIN.new" && mv -f "$RTC_BIN.new" "$RTC_BIN" || exit 1
-    if [ -x /home/tesla/xpin_register.sh ]; then
-        /bin/sh /home/tesla/xpin_register.sh "$RTC_BIN" >/dev/null 2>&1 || true
-    elif [ -f /run/cockpit/scripts/xpin_register.sh ]; then
-        /bin/sh /run/cockpit/scripts/xpin_register.sh "$RTC_BIN" >/dev/null 2>&1 || true
+start_rtc() {
+    nohup "$RTC_BIN" \
+        -http 127.0.0.1:18890 \
+        -ice-tcp 127.0.0.1:18891 \
+        -dev /dev/input/event2 \
+        -mem-floor 1200 \
+        -profile "$1" \
+        6>&- >>"$RTC_LOG" 2>&1 </dev/null &
+    RTC_PID=$!
+    attempt=0
+    while [ "$attempt" -lt 20 ]; do
+        kill -0 "$RTC_PID" 2>/dev/null || return 1
+        if rtc_owned "$RTC_PID" && curl -fsS --noproxy '*' --max-time 1 http://127.0.0.1:18890/health >/dev/null; then
+            return 0
+        fi
+        attempt=$((attempt+1))
+        sleep 0.2
+    done
+    return 1
+}
+
+stage=$(mktemp -d "${RTC_BIN}.stage.XXXXXX")
+switched=0
+was_running=0
+[ -z "$(rtc_pids)" ] || was_running=1
+old_profile=$(cat "$PROFILE_FILE" 2>/dev/null || echo balanced)
+case "$old_profile" in relay|fast|balanced|native) ;; *) old_profile=balanced ;; esac
+
+finish() {
+    result=$?
+    trap - EXIT HUP INT TERM
+    if [ "$result" -ne 0 ] && [ "$switched" -eq 1 ]; then
+        stop_all
+        if [ -f "$stage/previous" ]; then
+            if mv -f "$stage/previous" "$RTC_BIN"; then
+                if [ "$was_running" -eq 1 ]; then
+                    start_rtc "$old_profile" || echo "控屏文件已回退，旧服务未通过健康检查" >&2
+                fi
+            else
+                echo "控屏回退失败，旧文件保留在 $stage/previous" >&2
+                exit "$result"
+            fi
+        else
+            rm -f "$RTC_BIN"
+        fi
+    fi
+    rm -rf "$stage"
+    exit "$result"
+}
+trap finish EXIT
+trap 'exit 1' HUP INT TERM
+if [ ! -x "$RTC_BIN" ] || ! cmp -s "$RTC_SRC" "$RTC_BIN"; then
+    cp "$RTC_SRC" "$stage/candidate"
+    chmod 0755 "$stage/candidate"
+    if ! timeout 5 "$stage/candidate" -h >/dev/null 2>&1; then
+        echo "控屏候选程序未通过执行检查，保留当前服务" >&2
+        exit 1
     fi
 fi
-
-nohup "$RTC_BIN" \
-    -http 127.0.0.1:18890 \
-    -ice-tcp 127.0.0.1:18891 \
-    -dev /dev/input/event2 \
-    -mem-floor 1200 \
-    -profile "$PROFILE" \
-    6>&- >>"$RTC_LOG" 2>&1 </dev/null &
-RTC_PID=$!
-
-sleep 0.6
-rtc_owned "$RTC_PID" || exit 1
+[ ! -e "$RTC_BIN" ] || ln "$RTC_BIN" "$stage/previous"
+switched=1
+stop_all
+if [ -f "$stage/candidate" ]; then
+    mv -f "$stage/candidate" "$RTC_BIN"
+fi
+if ! start_rtc "$PROFILE"; then
+    echo "控屏升级未通过健康检查，正在恢复上一版" >&2
+    exit 1
+fi
+switched=0
 echo 850 > "/proc/${RTC_PID}/oom_score_adj" 2>/dev/null || true
 echo "H.264 WebRTC remote-screen ready on http://127.0.0.1:18890 (ice-tcp=18891, profile=${PROFILE}, pid=${RTC_PID})"

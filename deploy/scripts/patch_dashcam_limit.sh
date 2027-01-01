@@ -14,10 +14,8 @@ set -e
 BIN_ORIG="/usr/bin/dashcamd"
 BIN_V2="/run/dashcamd.v2"
 XPIN_ENFORCE="/sys/kernel/security/xpin/enforce"
-XPIN_LEDGER="/run/.xpin_registered"
 PATCH_OFF=261705   # 0x3fe49
 ORIG_HEX="ba180000004839d0480f47c2"
-XPIN_ADD_B64="f0VMRgIBAQAAAAAAAAAAAAIAPgABAAAAeABAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAEAAOAABAAAAAAAAAAEAAAAFAAAAAAAAAAAAAAAAAEAAAAAAAAAAQAAAAAAABAEAAAAAAAAEAQAAAAAAAAAQAAAAAAAASIPsELgCAAAASI09RgAAADH2MdIPBYXAeDOJBCS4AgAAAEiNPUEAAAC+AgAAADHSDwWFwHgXice4EAAAAL4BWARASIniDwWFwHkC99iJx7g8AAAADwUvcnVuL3hwaW5fbGlicy5saXN0AC9zeXMva2VybmVsL3NlY3VyaXR5L3hwaW4vY29udHJvbAA="
 
 MODE="${1:---status}"
 
@@ -46,20 +44,6 @@ decode_patched_hours() {
             echo "0"
             ;;
     esac
-}
-
-register_xpin() {
-    _target="$1"
-    for _helper in /home/tesla/xpin_register.sh /run/cockpit/scripts/xpin_register.sh; do
-        if [ -x "$_helper" ]; then
-            /bin/sh "$_helper" "$_target" && echo "XPIN_REGISTER_RC=0" && return 0
-            _rc=$?
-            echo "XPIN_REGISTER_RC=${_rc}"
-            return $_rc
-        fi
-    done
-    echo "XPIN_REGISTER_RC=1 (missing xpin_register.sh)" >&2
-    return 1
 }
 
 if [ "$MODE" = "--status" ]; then
@@ -96,6 +80,10 @@ if [ "$MODE" = "--restore" ]; then
 fi
 
 if [ "$MODE" = "--apply" ]; then
+    if [ -e "$XPIN_ENFORCE" ]; then
+        echo "当前车机由 XPin 管理执行权限，无法确认替换文件已获授权，保留现有服务。" >&2
+        exit 1
+    fi
     DAYS="${2:-3}"
     case "$DAYS" in
         ''|*[!0-9]*) echo "invalid days: $DAYS"; exit 1 ;;
@@ -141,7 +129,7 @@ if [ "$MODE" = "--apply" ]; then
         | dd of="$TGT" bs=1 seek="$PATCH_OFF" count=12 conv=notrunc 2>/dev/null
 
     if [ "$NEED_MNT" -eq 1 ]; then
-        register_xpin "$BIN_V2"
+
         mount --bind "$BIN_V2" "$BIN_ORIG"
     fi
 

@@ -40,8 +40,6 @@ WEBAPP_DIR="/home/tesla/media-webapp"
 BRIDGE_DIR="/home/tesla/am-lossless"
 
 XPIN_ENFORCE="/sys/kernel/security/xpin/enforce"
-XPIN_LEDGER="/run/.xpin_registered"
-XPIN_ADD_B64="f0VMRgIBAQAAAAAAAAAAAAIAPgABAAAAeABAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAEAAOAABAAAAAAAAAAEAAAAFAAAAAAAAAAAAAAAAAEAAAAAAAAAAQAAAAAAABAEAAAAAAAAEAQAAAAAAAAAQAAAAAAAASIPsELgCAAAASI09RgAAADH2MdIPBYXAeDOJBCS4AgAAAEiNPUEAAAC+AgAAADHSDwWFwHgXice4EAAAAL4BWARASIniDwWFwHkC99iJx7g8AAAADwUvcnVuL3hwaW5fbGlicy5saXN0AC9zeXMva2VybmVsL3NlY3VyaXR5L3hwaW4vY29udHJvbAA="
 
 MODE="${1:---status}"
 DO_RESTART=0
@@ -49,19 +47,6 @@ DO_RESTART=0
 
 is_mounted() {
     grep -q " $1 " /proc/mounts 2>/dev/null
-}
-
-register_xpin_exceptions() {
-    for _helper in /home/tesla/xpin_register.sh /run/cockpit/scripts/xpin_register.sh; do
-        if [ -x "$_helper" ]; then
-            /bin/sh "$_helper" "$@" && echo "XPIN_REGISTER_RC=0" && return 0
-            _rc=$?
-            echo "XPIN_REGISTER_RC=${_rc}"
-            return $_rc
-        fi
-    done
-    echo "XPIN_REGISTER_RC=1 (missing xpin_register.sh)" >&2
-    return 1
 }
 
 read_hex_n() {
@@ -192,6 +177,10 @@ if [ "$MODE" = "--restore" ]; then
 fi
 
 if [ "$MODE" = "--apply" ]; then
+    if [ -e "$XPIN_ENFORCE" ]; then
+        echo "当前车机由 XPin 管理执行权限，无法确认替换文件已获授权，保留现有服务。" >&2
+        exit 1
+    fi
     [ -f "$PATCH_TSV" ] || { echo "am-native-patches.tsv not found in ${BUNDLE_DIR}"; exit 1; }
 
     # 1. 统一 SO 补丁：libQtCarGUI 原地叠加（与 patch_region_unlock.sh 零冲突）
@@ -227,11 +216,8 @@ if [ "$MODE" = "--apply" ]; then
     done
 
     if [ "$GUI_NEW" -eq 1 ] || [ "$MED_NEW" -eq 1 ]; then
-        _reg=""
-        [ "$GUI_NEW" -eq 1 ] && _reg="$_reg $GUI_V2"
-        [ "$MED_NEW" -eq 1 ] && _reg="$_reg $MED_V2"
         # shellcheck disable=SC2086
-        register_xpin_exceptions $_reg
+
         [ "$GUI_NEW" -eq 1 ] && mount --bind "$GUI_V2" "$GUI_ORIG"
         [ "$MED_NEW" -eq 1 ] && mount --bind "$MED_V2" "$MED_ORIG"
     fi

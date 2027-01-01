@@ -21,6 +21,6 @@
     "deploy/allplay/bin/carplay-view": "d925878db1484801f5e262b76106e6a4f086dffd14429011e59cdb25e2585db4",
     "deploy/allplay/inject/allplay_sched4.so": "c802bfe93f50df5d68065853bc6d90367bc69e23d407391e9717840aaeadc5e8",
     "deploy/allplay/inject/ptrace_call": "db34c73c03e59cd46e20e9ef7a6af4ffd2a739f5ba12ccaa6ae1e8daeaecdf4f",
-    "deploy/allplay/restart_media.sh": "9bcef8daa74ffde0313948a81e8060463c40c7f8d3cc3a53a0051fd19efd501f"
+    "deploy/allplay/restart_media.sh": "12f4be10a73fc5e6d29205e85df8f4bf6f22ffaab7a8da4c7d275bdeadfedfb6"
   }
 }

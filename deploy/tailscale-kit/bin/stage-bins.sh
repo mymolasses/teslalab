@@ -1,16 +1,39 @@
 #!/bin/sh
+# Keep existing runtime binaries and their identities during automatic startup.
+set -eu
 DIR="/home/tesla/tailscale-kit"
 RUNBIN="/run/tailscale-kit"
-mkdir -p "$RUNBIN" 2>/dev/null
-exec 6>"$RUNBIN/stage.lock" || exit 1
+mkdir -p "$RUNBIN"
+exec 6>"$RUNBIN/stage.lock"
 flock -w 15 6 || exit 1
-NEED_XPIN=0
-for b in tailscale tailscaled; do
-  if [ ! -x "$RUNBIN/$b" ] || ! cmp -s "$DIR/bin/$b" "$RUNBIN/$b" 2>/dev/null; then
-    cp -f "$DIR/bin/$b" "$RUNBIN/$b.new" && chmod 0755 "$RUNBIN/$b.new" && mv -f "$RUNBIN/$b.new" "$RUNBIN/$b" || exit 1
-    NEED_XPIN=1
-  fi
+
+stage=$(mktemp -d "$RUNBIN/stage.XXXXXX")
+installed=""
+rollback() {
+    for binary in $installed; do rm -f "$RUNBIN/$binary"; done
+    rm -rf "$stage"
+}
+trap rollback EXIT
+trap 'exit 1' HUP INT TERM
+for binary in tailscale tailscaled; do
+    if [ -e "$RUNBIN/$binary" ] || [ -L "$RUNBIN/$binary" ]; then
+        candidate="$RUNBIN/$binary"
+    else
+        candidate="$stage/$binary"
+        cp "$DIR/bin/$binary" "$candidate"
+        chmod 0755 "$candidate"
+    fi
+    version_arg=--version
+    [ "$binary" != tailscale ] || version_arg=version
+    if ! timeout 5 "$candidate" "$version_arg" >/dev/null 2>&1; then
+        echo "Tailscale: existing execution policy rejected $binary or the binary failed its version check" >&2
+        exit 1
+    fi
 done
-if [ "$NEED_XPIN" = "1" ] && [ -x /home/tesla/xpin_register.sh ]; then
-  /bin/sh /home/tesla/xpin_register.sh "$RUNBIN/tailscale" "$RUNBIN/tailscaled" >/dev/null 2>&1 || true
-fi
+for binary in tailscale tailscaled; do
+    if [ -f "$stage/$binary" ]; then
+        ln "$stage/$binary" "$RUNBIN/$binary"
+        installed="$installed $binary"
+    fi
+done
+installed=""

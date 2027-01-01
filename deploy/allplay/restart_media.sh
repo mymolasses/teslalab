@@ -60,12 +60,6 @@ case ${ALLPLAY_BT_ADAPTER:-auto} in auto|front|rear) ;; *) fail "Invalid ALLPLAY
 case ${ALLPLAY_MIC-on} in on|off) ;; *) fail "Invalid ALLPLAY_MIC" ;; esac
 case ${ALLPLAY_PACING-on} in on|off) ;; *) fail "Invalid ALLPLAY_PACING" ;; esac
 
-allow_exec() {
-    if [ -x /usr/bin/xpin ] && [ -e /sys/kernel/security/xpin/control ]; then
-        /usr/bin/xpin exceptions add -i "$1" || :
-    fi
-}
-
 # Keep the original mode contents (including services registered by others).
 # Build the shadow first. Replace only runtime links, never the firmware tree.
 link_mode() {
@@ -219,10 +213,6 @@ if [ ! -e "$service/run" ]; then : > "$service/down"; fi
     fi
 } > "$service/run.new"
 chmod 755 "$service/run.new"
-allow_exec "$service/run.new"
-for program in $programs; do
-    if [ -x "$base/bin/$program" ]; then allow_exec "$base/bin/$program"; fi
-done
 prepare_supervise
 register_service
 # runsvdir scans /service asynchronously. A stale supervise/ directory

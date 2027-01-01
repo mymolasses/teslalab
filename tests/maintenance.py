@@ -38,7 +38,8 @@ for(const n of [0,70,79,80,132,180])assert.equal(parseCarplayDpi(String(n)),n);
     assert result.strip()=='11'
     (root/'log').unlink()
     ts=Path('deploy/tailscale-kit/bin/start-tailscaled.sh').read_text()
-    ts=ts[:ts.index('/bin/sh "$DIR/bin/stage-bins.sh"')].replace('/home/tesla/tailscale-kit','.').replace('/run/tailscale-kit','./tmp-kit').replace(' /run/tailscale ', ' ./tmp ').replace('/proc/','./proc/')
+    ts=ts[:ts.index('\n/bin/sh "$DIR/bin/stage-bins.sh"')+1].replace('/home/tesla/tailscale-kit','.').replace('/run/tailscale-kit','./tmp-kit').replace(' /run/tailscale ', ' ./tmp ').replace('/proc/','./proc/')
+    ts = ts.replace('        /bin/sh "$DIR/bin/stage-bins.sh" 7>&- || exit 1', '        : # simulated preflight')
     (root/'run').mkdir()
     (root/'run/tailscaled.pid').write_text('99')
     (root/'proc/99').mkdir(parents=True)

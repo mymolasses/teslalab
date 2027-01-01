@@ -11,9 +11,17 @@ phase() { printf '%s\n' "$1" > "$run/install.tmp"; mv -f "$run/install.tmp" "$ru
 fail() { echo "$1" >&2; exit 1; }
 work="$dir/.install"
 done_ok=0
+replaced=0
 cleanup() {
     rc=$?
     trap - EXIT
+    if [ "$done_ok" != 1 ] && [ "$replaced" = 1 ]; then
+        if ! restore_payload; then
+            echo "Tailscale 回退失败，旧文件保留在 $work" >&2
+            phase failed
+            exit 1
+        fi
+    fi
     rm -rf "$work"
     if [ "$done_ok" != 1 ]; then phase failed; fi
     exit "$rc"
@@ -62,16 +70,29 @@ rm -f "$work/kit.tgz"
 src="$work/$prefix"
 (cd "$src" && sha256sum -c "$bin/kit.sha256")
 chmod 755 "$src/tailscale" "$src/tailscaled"
+restore_payload() {
+    exec 7>"$run/lifecycle.lock" || return 1
+    flock -w 15 7 || return 1
+    for name in tailscale tailscaled; do
+        if [ -e "$work/old-$name" ]; then
+            mv -f "$work/old-$name" "$bin/$name" || return 1
+        else
+            rm -f "$bin/$name" || return 1
+        fi
+    done
+    exec 7>&-
+}
+timeout 5 "$src/tailscale" version >/dev/null || fail 'Tailscale 客户端无法执行'
+timeout 5 "$src/tailscaled" --version >/dev/null || fail 'Tailscale 服务端无法执行'
 phase installing
 exec 7>"$run/lifecycle.lock"
 flock -w 15 7 || fail 'Tailscale 正忙'
 for f in tailscale tailscaled; do
     if [ -e "$bin/$f" ]; then ln "$bin/$f" "$work/old-$f"; fi
 done
+replaced=1
 if ! mv -f "$src/tailscale" "$bin/tailscale" || ! mv -f "$src/tailscaled" "$bin/tailscaled"; then
-    for f in tailscale tailscaled; do
-        if [ -e "$work/old-$f" ]; then mv -f "$work/old-$f" "$bin/$f"; else rm -f "$bin/$f"; fi
-    done
+    exec 7>&-
     fail '组件替换失败'
 fi
 exec 7>&-
@@ -91,4 +112,8 @@ case "$state" in
 esac
 phase "$result"
 echo "$result"
+if ! cmp -s "$bin/tailscale" /run/tailscale-kit/tailscale ||
+   ! cmp -s "$bin/tailscaled" /run/tailscale-kit/tailscaled; then
+    echo "新组件已暂存，现有运行版本保留至下次车机启动"
+fi
 done_ok=1

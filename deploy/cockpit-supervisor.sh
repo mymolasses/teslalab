@@ -25,6 +25,7 @@ MERGED_DIR="${RUN_DIR}/webapps-merged"
 WEBAPPS_TARGET="/usr/tesla/UI/assets/web-apps"
 NODE_BIN="/opt/tesla-wmpf/bin/node"
 [ -x "$NODE_BIN" ] || NODE_BIN=$(command -v node 2>/dev/null || echo "/opt/tesla-wmpf/bin/node")
+PACKAGE_SWITCH_CONTRACT=1
 PORT="18888"
 EXEC_PORT="18889"
 
@@ -44,14 +45,17 @@ stage_voice_files() {
         mv -f "$dst/$f.tmp.$$" "$dst/$f" || return 1
     done
 }
+for launcher in root-cockpit.mjs package-upgrade.mjs package-transaction.mjs; do
+    cp "${SCRIPT_DIR}/$launcher" "${RUN_DIR}/.$launcher.$$" &&
+        chmod 0644 "${RUN_DIR}/.$launcher.$$" &&
+        mv -f "${RUN_DIR}/.$launcher.$$" "${RUN_DIR}/$launcher" || exit 1
+done
 stage_voice_files || echo "Gemini Proxy staging failed" >&2
-cp -f "${SCRIPT_DIR}/root-cockpit.mjs" "${RUN_DIR}/root-cockpit.mjs"
-chmod 0644 "${RUN_DIR}/root-cockpit.mjs"
 if [ -f "${SCRIPT_DIR}/fc_payload.json" ] && [ ! -f /home/tesla/fc_payload.json ]; then
     cp -f "${SCRIPT_DIR}/fc_payload.json" /home/tesla/fc_payload.json
     chmod 0644 /home/tesla/fc_payload.json
 fi
-for f in xpin_register.sh apply_feature_norestart.sh cap_run.sh install_teslahook.sh start_allplay.sh start_remote_screen.sh patch_region_unlock.sh patch_dashcam_limit.sh patch_grok_doubao.sh patch_am_native.sh; do
+for f in apply_feature_norestart.sh cap_run.sh install_teslahook.sh start_allplay.sh start_remote_screen.sh patch_region_unlock.sh patch_dashcam_limit.sh patch_grok_doubao.sh patch_am_native.sh; do
     if [ -f "${SCRIPT_DIR}/scripts/${f}" ]; then
         cp -f "${SCRIPT_DIR}/scripts/${f}" "${RUN_DIR}/scripts/${f}"
         chmod 0755 "${RUN_DIR}/scripts/${f}"
@@ -206,14 +210,40 @@ trim_log() {
     fi
 }
 
+upgrade_lock_active() {
+    _lk="$RUN_DIR/package-upgrade.lock"
+    [ -d "$_lk" ] || return 1
+    if [ -r "$_lk/pid" ]; then
+        _lpid=$(tr -dc '0-9' < "$_lk/pid" 2>/dev/null || true)
+        if [ -n "$_lpid" ] && kill -0 "$_lpid" 2>/dev/null; then
+            return 0
+        fi
+        rm -rf "$_lk" 2>/dev/null || true
+        return 1
+    fi
+    return 0
+}
+
 cleanup() {
     FC_RULE="-o lo -p tcp -d 127.0.0.1 --dport 4567 -m owner --uid-owner tesla -j DNAT --to-destination 127.0.0.1:14567"
-    while iptables -t nat -C OUTPUT $FC_RULE 2>/dev/null; do iptables -t nat -D OUTPUT $FC_RULE 2>/dev/null || break; done
+    if ! upgrade_lock_active; then
+        while iptables -t nat -C OUTPUT $FC_RULE 2>/dev/null; do iptables -t nat -D OUTPUT $FC_RULE 2>/dev/null || break; done
+    fi
     [ -n "$EXEC_PID" ] && kill "$EXEC_PID" 2>/dev/null || true
     [ -n "$NODE_PID" ] && kill "$NODE_PID" 2>/dev/null || true
     [ -n "$UNIX_PID" ] && kill "$UNIX_PID" 2>/dev/null || true
     [ -n "$GEMINI_PID" ] && kill "$GEMINI_PID" 2>/dev/null || true
-    pkill -P $$ 2>/dev/null || true
+    if [ -r "$RUN_DIR/cockpit.pid" ]; then
+        _cpid=$(tr -dc '0-9' < "$RUN_DIR/cockpit.pid" 2>/dev/null || true)
+        case "$_cpid" in
+            ""|0*|1) ;;
+            *)
+                case "$(readlink "/proc/$_cpid/fd/0" 2>/dev/null)" in
+                    "$RUN_DIR/root-cockpit.mjs"|"$RUN_DIR/root-cockpit.mjs (deleted)")
+                        kill -TERM "$_cpid" 2>/dev/null || true ;;
+                esac ;;
+        esac
+    fi
     rm -f /tmp/cockpit-bridge.sock
     exit 0
 }
@@ -246,7 +276,7 @@ watch_app() {
 # BEGIN console-worker
 console_tick() {
     [ -z "$worker_pid" ] || return 0
-    COCKPIT_PORT="$PORT" COCKPIT_EXEC_PORT="$EXEC_PORT" TESLA_HOME=/home/tesla COCKPIT_SCRIPTS="$RUN_DIR/scripts" \
+    COCKPIT_PORT="$PORT" COCKPIT_EXEC_PORT="$EXEC_PORT" TESLA_HOME=/home/tesla COCKPIT_SCRIPTS="$SCRIPT_DIR/scripts" \
         "$NODE_BIN" --input-type=module <"$RUN_DIR/root-cockpit.mjs" >>"$RUN_DIR/cockpit.log" 2>&1 &
     worker_pid=$!
     echo "$worker_pid" >"$RUN_DIR/cockpit.pid"
@@ -378,7 +408,7 @@ while true; do
     fi
 
     # 9) Tailscale / SSHD 哨兵免疫保活（首轮与每 ~30s 巡检；以 --foreground 作为 runsvdir-cockpit 直接子进程运行，PPID!=1 免疫 runmode_helper 强杀）
-    if [ "${DC_TICK}" -eq 1 ] || [ $((DC_TICK % 10)) -eq 0 ]; then
+    if ! upgrade_lock_active && { [ "${DC_TICK}" -eq 1 ] || [ $((DC_TICK % 10)) -eq 0 ]; }; then
         _ts_dir="/home/tesla/tailscale-kit"
         if [ -f "$_ts_dir/bin/start-tailscaled.sh" ] && [ -s "$_ts_dir/state/tailscaled.state" ] && [ ! -f "$_ts_dir/run/manual_stop" ]; then
             _ts_pid=$(cat "$_ts_dir/run/tailscaled.pid" 2>/dev/null || true)
@@ -390,7 +420,9 @@ while true; do
                         "/run/tailscale-kit/tailscaled"|"/run/tailscale-kit/tailscaled (deleted)") _ts_alive=1 ;;
                     esac ;;
             esac
-            if [ "$_ts_alive" -eq 0 ]; then
+            if [ "$_ts_alive" -eq 0 ] &&
+                cmp -s "$_ts_dir/bin/start-tailscaled.sh" "$SCRIPT_DIR/tailscale-kit/bin/start-tailscaled.sh" &&
+                cmp -s "$_ts_dir/bin/stage-bins.sh" "$SCRIPT_DIR/tailscale-kit/bin/stage-bins.sh"; then
                 /bin/sh "$_ts_dir/bin/start-tailscaled.sh" --foreground 9>&- >>"$_ts_dir/log/tailscaled.log" 2>&1 </dev/null &
             else
                 check_ssh

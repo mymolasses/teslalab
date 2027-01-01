@@ -20,7 +20,6 @@ BIN_V2="/run/car-assist.v2"
 VARS_ORIG="/etc/car-assist.vars"
 VARS_V2="/run/car-assist.vars"
 XPIN_ENFORCE="/sys/kernel/security/xpin/enforce"
-XPIN_LEDGER="/run/.xpin_registered"
 
 OFF1=19007724; LEN1=8; ORIG1="488b8c24b8010000"; NEW1="e990000000909090"
 OFF2=19091012; LEN2=6; ORIG2="0f85df010000";     NEW2="e9e001000090"
@@ -49,20 +48,6 @@ count_patched() {
     [ "$(read_hex "$_f" "$OFF3" "$LEN3")" = "$NEW3" ] && _c=$((_c + 1))
     [ "$(read_hex "$_f" "$OFF4" "$LEN4")" = "$NEW4" ] && _c=$((_c + 1))
     echo "$_c"
-}
-
-register_xpin() {
-    _target="$1"
-    for _helper in /home/tesla/xpin_register.sh /run/cockpit/scripts/xpin_register.sh; do
-        if [ -x "$_helper" ]; then
-            /bin/sh "$_helper" "$_target" && echo "XPIN_REGISTER_RC=0" && return 0
-            _rc=$?
-            echo "XPIN_REGISTER_RC=${_rc}"
-            return $_rc
-        fi
-    done
-    echo "XPIN_REGISTER_RC=1 (missing xpin_register.sh)" >&2
-    return 1
 }
 
 if [ "$MODE" = "--status" ]; then
@@ -94,6 +79,10 @@ if [ "$MODE" = "--restore" ]; then
 fi
 
 if [ "$MODE" = "--apply" ]; then
+    if [ -e "$XPIN_ENFORCE" ]; then
+        echo "当前车机由 XPin 管理执行权限，无法确认替换文件已获授权，保留现有服务。" >&2
+        exit 1
+    fi
     sv stop /service/car-assist 2>&1 || true
     is_bin_mounted && umount -l "$BIN_ORIG" 2>/dev/null || true
     is_vars_mounted && umount -l "$VARS_ORIG" 2>/dev/null || true
@@ -130,7 +119,7 @@ if [ "$MODE" = "--apply" ]; then
     fi
 
     # 3. 注册 XPin 白名单并挂载
-    register_xpin "$BIN_V2"
+
     mount --bind "$BIN_V2" "$BIN_ORIG"
     rm -f /tmp/car-assist/force-na /tmp/car-assist/force-eu /tmp/car-assist/force-cn
     sdv GUI_assistantVoiceActive false 2>/dev/null || true

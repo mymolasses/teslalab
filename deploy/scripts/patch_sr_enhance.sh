@@ -9,7 +9,6 @@ ZIP_ORIG="/usr/tesla/UI/assets/ap_visualization.zip"
 LIB_V2="/run/libApVizGodot.so.1.0.0.sr"
 ZIP_V2="/run/ap_visualization.zip.sr"
 XPIN_ENFORCE="/sys/kernel/security/xpin/enforce"
-XPIN_LEDGER="/run/.xpin_registered"
 
 ORIG_LIB_SHA="2b302656634bd2acfbfc0e7c4e16c07c253bddf3503e00a7b60e6acda98faa6d"
 ORIG_ZIP_SHA="c87b77f94d0cb5871e52e81ac01ff29b68f5fd1f41a77a7e33fe004ced9eabf0"
@@ -17,7 +16,6 @@ NEW_LIB_SHA="abfd2767deb40648d5a44ca13d1edcb7cdd85c99d646232eb8528c27f71dba72"
 NEW_ZIP_SHA="21f48008967ac11fc1a382b255876edb7f3379e919b12381a275b110e69f9ba1"
 
 # 260-byte static x86-64 ELF: ioctl(/sys/kernel/security/xpin/control, 0x40045801, &open("/run/xpin_libs.list"))
-XPIN_ADD_B64="f0VMRgIBAQAAAAAAAAAAAAIAPgABAAAAeABAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAEAAOAABAAAAAAAAAAEAAAAFAAAAAAAAAAAAAAAAAEAAAAAAAAAAQAAAAAAABAEAAAAAAAAEAQAAAAAAAAAQAAAAAAAASIPsELgCAAAASI09RgAAADH2MdIPBYXAeDOJBCS4AgAAAEiNPUEAAAC+AgAAADHSDwWFwHgXice4EAAAAL4BWARASIniDwWFwHkC99iJx7g8AAAADwUvcnVuL3hwaW5fbGlicy5saXN0AC9zeXMva2VybmVsL3NlY3VyaXR5L3hwaW4vY29udHJvbAA="
 
 is_mounted() {
     grep -q " $1 " /proc/mounts 2>/dev/null
@@ -25,18 +23,6 @@ is_mounted() {
 
 file_sha() {
     sha256sum "$1" 2>/dev/null | awk '{print $1}'
-}
-
-register_xpin_lib() {
-    _lib="$1"
-    for _helper in /home/tesla/xpin_register.sh /run/cockpit/scripts/xpin_register.sh; do
-        if [ -x "$_helper" ]; then
-            /bin/sh "$_helper" "$_lib" && return 0
-            return $?
-        fi
-    done
-    echo "XPIN_REGISTER_RC=1 (missing xpin_register.sh)" >&2
-    return 1
 }
 
 apply_blob_patch() {
@@ -281,6 +267,10 @@ if [ "$MODE" = "--restore" ]; then
 fi
 
 if [ "$MODE" = "--apply" ]; then
+    if [ -e "$XPIN_ENFORCE" ]; then
+        echo "当前车机由 XPin 管理执行权限，无法确认替换文件已获授权，保留现有服务。" >&2
+        exit 1
+    fi
     _lsha=$(file_sha "$LIB_ORIG" || true)
     _zsha=$(file_sha "$ZIP_ORIG" || true)
     if [ "$_lsha" = "$NEW_LIB_SHA" ] && [ "$_zsha" = "$NEW_ZIP_SHA" ]; then
@@ -318,7 +308,6 @@ if [ "$MODE" = "--apply" ]; then
         exit 1
     fi
 
-    register_xpin_lib "$LIB_V2"
     sv stop apviz >/dev/null 2>&1 || true
     mount --bind "$LIB_V2" "$LIB_ORIG"
     mount --bind "$ZIP_V2" "$ZIP_ORIG"

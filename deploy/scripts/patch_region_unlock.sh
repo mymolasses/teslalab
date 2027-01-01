@@ -35,7 +35,6 @@ UTILS_V2="/run/${UTILS_NAME}.v2"
 CS_V2="/run/${CS_NAME}.v2"
 WRC_V2="/run/webrtc-comms.v2"
 XPIN_ENFORCE="/sys/kernel/security/xpin/enforce"
-XPIN_LEDGER="/run/.xpin_registered"
 DASH_SENTINEL="/tmp/dashcam/remote_dashcam_enabled"
 PATCH_RET1="b801000000c3"
 PATCH_JMP27="eb27"
@@ -87,7 +86,6 @@ PATCH_SEAT_KEEP_PANEL_1="e91d04000090"
 PATCH_SEAT_KEEP_PANEL_2="e9a6feffff90"
 
 # 260-byte static x86-64 ELF: ioctl(/sys/kernel/security/xpin/control, 0x40045801, &open("/run/xpin_libs.list"))
-XPIN_ADD_B64="f0VMRgIBAQAAAAAAAAAAAAIAPgABAAAAeABAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAEAAOAABAAAAAAAAAAEAAAAFAAAAAAAAAAAAAAAAAEAAAAAAAAAAQAAAAAAABAEAAAAAAAAEAQAAAAAAAAAQAAAAAAAASIPsELgCAAAASI09RgAAADH2MdIPBYXAeDOJBCS4AgAAAEiNPUEAAAC+AgAAADHSDwWFwHgXice4EAAAAL4BWARASIniDwWFwHkC99iJx7g8AAAADwUvcnVuL3hwaW5fbGlicy5saXN0AC9zeXMva2VybmVsL3NlY3VyaXR5L3hwaW4vY29udHJvbAA="
 
 MODE="${1:---status}"
 DO_RESTART=0
@@ -557,20 +555,6 @@ is_mounted() {
     grep -q " $1 " /proc/mounts 2>/dev/null
 }
 
-register_xpin_exceptions() {
-    # 统一委托 xpin_register.sh（优先 /home/tesla/xpin_register.sh，兼容第三方自定义助手）
-    for _helper in /home/tesla/xpin_register.sh /run/cockpit/scripts/xpin_register.sh; do
-        if [ -x "$_helper" ]; then
-            /bin/sh "$_helper" "$@" && echo "XPIN_REGISTER_RC=0" && return 0
-            _rc=$?
-            echo "XPIN_REGISTER_RC=${_rc}"
-            return $_rc
-        fi
-    done
-    echo "XPIN_REGISTER_RC=1 (missing xpin_register.sh)" >&2
-    return 1
-}
-
 if [ "$MODE" = "--status" ]; then
     _gm=0; _hk=0; _cm=0; _wm=0; _wf=1; _ds=0
     is_mounted "$GUI_ORIG" && _gm=1
@@ -617,6 +601,10 @@ if [ "$MODE" = "--restore" ]; then
 fi
 
 if [ "$MODE" = "--apply" ]; then
+    if [ -e "$XPIN_ENFORCE" ]; then
+        echo "当前车机由 XPin 管理执行权限，无法确认替换文件已获授权，保留现有服务。" >&2
+        exit 1
+    fi
     [ -f "$GUI_ORIG" ] || { echo "SO not found"; exit 1; }
 
     # 0. 部署/启用 LD_PRELOAD 符号劫持库（替代 libQtCarVAPI 8 处 + libQtCarGUI 8 处地区解锁）
@@ -705,14 +693,8 @@ if [ "$MODE" = "--apply" ]; then
 
     # 3. 若本次新建了 .v2 副本，则先注册进 XPin 白名单再 mount --bind（全程恢复 XPIN=1）
     if [ "$GUI_NEW" -eq 1 ] || [ "$CS_NEW" -eq 1 ] || [ "$VAPI_NEW" -eq 1 ] || [ "$UTILS_NEW" -eq 1 ] || [ "$WRC_NEW" -eq 1 ]; then
-        _reg=""
-        [ "$GUI_NEW" -eq 1 ] && _reg="$_reg $GUI_V2"
-        [ "$CS_NEW" -eq 1 ] && _reg="$_reg $CS_V2"
-        [ "$VAPI_NEW" -eq 1 ] && _reg="$_reg $VAPI_V2"
-        [ "$UTILS_NEW" -eq 1 ] && _reg="$_reg $UTILS_V2"
-        [ "$WRC_NEW" -eq 1 ] && _reg="$_reg $WRC_V2"
         # shellcheck disable=SC2086
-        register_xpin_exceptions $_reg
+
         [ "$GUI_NEW" -eq 1 ] && mount --bind "$GUI_V2" "$GUI_ORIG"
         [ "$VAPI_NEW" -eq 1 ] && mount --bind "$VAPI_V2" "$VAPI_ORIG"
         [ "$UTILS_NEW" -eq 1 ] && mount --bind "$UTILS_V2" "$UTILS_ORIG"
