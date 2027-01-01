@@ -1,5 +1,14 @@
 # 更新日志 (Changelog)
 
+## 3.6.1
+
+- **FSD / 导航 Feature 配置优化（对齐原厂）**：
+  - `disable_recalc_alt_plans_in_eta_update` 恢复为 `true`（禁止 ETA 刷新时连带重算备选行程计划，降低长途算路内存暴冲风险）。
+  - `disable_charging_site_maps` 恢复为 `true`（与原厂一致，关闭充电场站内部地图）。
+  - 移除 `force_valhalla_speed_limits`（同步移除手动下发 `FEATURE_forceValhallaSpeedLimits`）。
+  - 补回原厂 4 项定位/航位推算/成本缓存开关：`enable_localizer_use_cached_cost`、`enable_localizer_use_cached_cost_when_nav`、`enable_online_localizer`、`enable_dead_reckoning_localize_improvement`（均为 `true`）。
+- 同步更新 `deploy/fc_payload.json`（4567 拦截下发 / 内嵌 `FC_PAYLOAD_B64`）与 `deploy/scripts/apply_feature_norestart.sh`（手动下发 `GUI_featureConfig` blob 及 D-Bus `FEATURE_*`）。
+
 ## 3.6.0
 
 本次正式版汇总 beta.1 至 beta.7 的最终实现，适配 AMD MCU3 / 2026.26.200.11。原生 CarPlay 组件基于该固件重新构建，保留原车 CarPlay 图标与入口。
