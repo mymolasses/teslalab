@@ -4,7 +4,7 @@
 #   - 与 patch_region_unlock.sh 完全正交：若 libQtCarGUI.so.1.0.0 已挂载可写副本，原地追加 18 处补丁 (v14 安全返回)，绝不覆盖地区解锁补丁；
 #   - 统一处理 libQtCarMediaV2.so.1.0.0 (1 处) + libQtCarGUI.so.1.0.0 (18 处) + XPin 白名单 (保持 XPIN=1)；
 #   - 统一热挂载 media_card.uiml / media_browse.uiml / 10 枚日夜间音质徽章 PNG；
-#   - 统一同步 apple-lossless-ui.js (tl-3.6.7)、_am_wasm、Bridge 守护 (18765 网易云 yrc 逐字歌词 / USB 曲库) 与 9 个 HTML 注入。
+#   - 统一同步 apple-lossless-ui.js (tl-3.6.8)、_am_wasm、Bridge 守护 (18765 网易云 yrc 逐字歌词 / USB 曲库) 与 9 个 HTML 注入。
 # 用法:
 #   sh patch_am_native.sh --apply [--restart]
 #   sh patch_am_native.sh --restore [--restart]
@@ -307,9 +307,9 @@ if [ "$MODE" = "--apply" ]; then
             hp="${WEBAPP_DIR}/${hf}"
             if [ -f "$hp" ]; then
                 if grep -q 'apple-lossless-ui\.js' "$hp"; then
-                    sed -i -E 's|/apple-lossless-ui\.js(\?v=[^"]*)?"|/apple-lossless-ui.js?v=tl-3.6.7"|g' "$hp"
+                    sed -i -E 's|/apple-lossless-ui\.js(\?v=[^"]*)?"|/apple-lossless-ui.js?v=tl-3.6.8"|g' "$hp"
                 else
-                    sed -i 's|</body>|<script src="/apple-lossless-ui.js?v=tl-3.6.7" defer></script></body>|' "$hp"
+                    sed -i 's|</body>|<script src="/apple-lossless-ui.js?v=tl-3.6.8" defer></script></body>|' "$hp"
                 fi
             fi
         done
@@ -317,7 +317,7 @@ if [ "$MODE" = "--apply" ]; then
             grep -q 'apple-lossless-ui\.js' "${WEBAPP_DIR}/${core_hf}" || { echo "核心媒体页面未完成注入: ${core_hf}" >&2; exit 1; }
         done
         chown -R tesla:tesla "${WEBAPP_DIR}/apple-lossless-ui.js" "${WEBAPP_DIR}/_am_wasm" 2>/dev/null || true
-        echo "OK synced media-webapp (tl-3.6.7)"
+        echo "OK synced media-webapp (tl-3.6.8)"
     fi
 
     # 5. 同步 Bridge 与守护脚本并拉起服务

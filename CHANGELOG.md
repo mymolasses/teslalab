@@ -1,5 +1,9 @@
 # 更新日志 (Changelog)
 
+## 3.6.8
+
+- **APE 同步服务状态透出至卡片**：首页「FSD 与 APE」卡片（卡片摘要与展开详情）及 FSD 专题页顶部「APE 生效等级」卡片均直接展示 APE 同步状态与 `service-shell`、`odin-engine` 运行状态，无需再下翻核对。
+
 ## 3.6.7
 
 - **修复 Spotify 离线无损频繁超时退回原声**：`deploy/am-lossless/webapp/apple-lossless-ui.js` 将 Spotify 离线音轨对齐截止时间由 `1500ms` 放宽至 `6500ms`、`tryPlayUrlFast` 加载超时由 `1500ms` 放宽至 `4500ms`，适配车机 Spotify 切歌时 1.5–4 秒的 HLS + Widevine DRM 加载耗时，实车验证已正常切至 FLAC。

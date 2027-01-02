@@ -729,7 +729,7 @@ html:not([data-layout=split]) .favorite[data-key=fsd] .moduleState,.picture[data
         <div class="brand-icon">TL</div>
         <div class="brand-meta">
           <div class="brand-title">TeslaLab</div>
-          <span class="brand-ver" id="appVerTag">v3.6.7</span>
+          <span class="brand-ver" id="appVerTag">v3.6.8</span>
         </div>
       </div>
       <button class="side-toggle-btn" onclick="toggleSidebar()" title="收起侧栏">
@@ -879,7 +879,7 @@ html:not([data-layout=split]) .favorite[data-key=fsd] .moduleState,.picture[data
                 <div class="card-title">Apple Music 无损<span class="ver-tag" id="ver-am_native">v1.6.0</span></div>
                 <span class="badge off" id="ov-am-badge"><span class="dot"></span>检测中</span>
               </div>
-              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.6.7 双语逐字歌词</div>
+              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.6.8 双语逐字歌词</div>
             </div>
             <div class="btn-row">
               <button class="btn primary sm" id="amPatchApplyBtn" onclick="applyAmNative(true)">应用补丁</button>
@@ -1238,6 +1238,7 @@ html:not([data-layout=split]) .favorite[data-key=fsd] .moduleState,.picture[data
             <div class="card-title">APE 生效等级</div>
             <strong id="apeSignal">等待读取</strong>
             <small id="apeSignalNote">主备节点等待读取</small>
+            <small id="apeSyncServicesNote">同步服务检测中（service-shell / odin-engine）</small>
             <footer>
               <span class="badge off" id="apeSyncBadge" style="margin-right:4px;"><span class="dot"></span>检测中</span>
               <button class="btn danger sm" disabled id="apeSyncBlockBtn" onclick="toggleApeSyncBlock()">屏蔽 APE 同步</button>
@@ -2600,7 +2601,7 @@ function setAmWidthPreset(v) {
   if (wv) wv.textContent = v + ' px';
 }
 async function applyAmNative(restart) {
-  if (restart && !await askTesla('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.6.7 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
+  if (restart && !await askTesla('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.6.8 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
   toast('正在应用 Apple Music 原生补丁...');
   const r = await api('/api/am_native/apply', { restart, cardWidth:Number(document.getElementById('amWidth').value) });
   logAction('Apple Music 原生补丁: ' + (r.ok ? '成功' : ('失败 ' + r.error)) + '\n' + (r.output || ''));
@@ -2766,6 +2767,7 @@ function updateOverviewFsdDesc() {
   const d=window._apeData;
   const {a,b,title,full,lower}=apeSummary(d);
   const fs=fsdReadback(window._lastFsdOvDvs);
+  const sy=apeSyncSummary(window._apeSyncData);
   const main=document.getElementById('apeSignal');
   main.textContent=d?.ok?a:'待核实';
   main.dataset.tone=full?'ok':a==='enhanced'?'bad':'';
@@ -2775,9 +2777,10 @@ function updateOverviewFsdDesc() {
   signal.dataset.tone=fs.tone;
   document.getElementById('fsdSignalNote').textContent=fs.note;
   const level=full?'self-driving':lower?'enhanced':d?.ok&&[a,b].every(x=>['self-driving','enhanced'].includes(x))?'主备不一致':'待核实';
-  setBadge('ov-fsd-badge',full&&fs.tone==='ok','APE  '+level+'\nFSD  '+fs.label);
+  setBadge('ov-fsd-badge',full&&fs.tone==='ok','APE  '+level+'\nFSD  '+fs.label+'\n同步  '+sy.label+(sy.known?' ('+sy.ss+'/'+sy.oe+')':''));
   el.textContent='主节点:'+(d?a:'读取中')+' | 备节点:'+(d?b:'读取中')+
-    ' | 生效等级:'+(d?title:'读取中')+' | 上次读取:'+(d?.checked_at||'—')+
+    ' | 生效等级:'+(d?title:'读取中')+' | 同步服务:'+sy.label+' (service-shell='+sy.ss+' · odin-engine='+sy.oe+')'+
+    ' | 上次读取:'+(d?.checked_at||'—')+
     ' | 操作说明:刷新只读，云端获取可能改变等级。请另行核对官方权益。';
 }
 
@@ -2799,14 +2802,26 @@ function renderApeStatusData(d) {
   kpi.className='kpi-val mono'+(summary.full?' ok':' warn');
 }
 
+function apeSyncSummary(d) {
+  const sv = d?.services || {};
+  const ss = sv['service-shell'] || 'unknown';
+  const oe = sv['odin-engine'] || 'unknown';
+  const known = d?.ok === true && ['run', 'down'].includes(ss) && ['run', 'down'].includes(oe);
+  const label = !known ? (d ? '状态未知' : '检测中') : d.blocked ? '已屏蔽' : d.partial ? '部分屏蔽' : '运行中';
+  return { known, label, ss, oe };
+}
+
 function renderApeSyncState(d) {
   d=d||{};
-  const known=d.ok===true && ['service-shell','odin-engine'].every(k=>['run','down'].includes(d.services?.[k]));
+  window._apeSyncData=d;
+  const sy=apeSyncSummary(d);
+  const known=sy.known;
   window._apeSyncBlocked=known ? !!d.blocked : null;
   const sv = d.services || {};
   const badge = document.getElementById('apeSyncBadge');
   const btn = document.getElementById('apeSyncBlockBtn');
   const detail = document.getElementById('apeSyncDetail');
+  const note = document.getElementById('apeSyncServicesNote');
   if (badge) {
     if (!known) {
       badge.className='badge off';
@@ -2835,9 +2850,13 @@ function renderApeSyncState(d) {
       btn.className = 'btn danger sm';
     }
   }
+  if (note) {
+    note.textContent = '同步服务：' + sy.label + '（service-shell=' + sy.ss + ' · odin-engine=' + sy.oe + '）';
+  }
   if (detail) {
     detail.textContent = (known?'':(d.error||'查询失败')+' · ')+'同步服务状态：service-shell = ' + (sv['service-shell'] || 'unknown') + ' · odin-engine = ' + (sv['odin-engine'] || 'unknown') + (d.blocked ? '（已停止，FSD/APE 同步已屏蔽）' : '');
   }
+  updateOverviewFsdDesc();
 }
 
 async function loadApeSyncStatus() {
