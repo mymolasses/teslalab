@@ -247,7 +247,11 @@ hostname = owner-api.vn.cloud.tesla.cn
 
 播放 Apple Music 或 Spotify 时，查看车机**左下角原生播放器**的音质标志，就能判断当前使用的音源。切换到蓝牙、CarPlay 等其他音源后，标志会隐藏。
 
-以下两列直接使用车机播放器加载的日间和夜间图标。
+**Apple Music 实车截图（夜间模式）**　歌名前的黄色 **FLAC** 标志表示当前正在播放 FLAC 无损音轨。
+
+[![车机左下角的 Apple Music 原生播放器，歌名前显示黄色 FLAC 音源标志](./docs/screenshots/apple-player-flac.png)](./docs/screenshots/apple-player-flac.png)
+
+以下是播放器在日间和夜间使用的音质标志。
 
 | 日间 | 夜间 | 当前播放内容 |
 | :---: | :---: | --- |
