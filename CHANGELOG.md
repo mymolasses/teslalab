@@ -1,5 +1,14 @@
 # 更新日志 (Changelog)
 
+## 3.6.6
+
+- **修复新车首次启用 Apple Music 无损导致原厂音乐 App 不可用（Issue #3）**：
+  - `deploy/scripts/patch_am_native.sh` 新增原厂媒体网页基底自动初始化：当 `/home/tesla/media-webapp` 缺少原厂核心 HTML 入口时，先自动从 `/opt/media-webapp` 完整复制基底（若已被残缺目录覆盖挂载则先安全卸载再复制），并验证完整性后再注入前端脚本。
+  - `deploy/am-lossless/bridge/start-am-lossless.sh` 在 `mount --bind /home/tesla/media-webapp /opt/media-webapp` 前增加完整性门禁，缺少核心 HTML 入口时拒绝挂载并报错退出，彻底杜绝遮挡原厂 QQ 音乐 / 网易云 / Apple Music 页面。
+  - `patch_am_native.sh --restore` 补齐停止音乐桥、卸载 `/opt/media-webapp` 覆盖挂载，并在 `--restart` 时清理 `/home/chromium-app/.cache/*`，避免错误首页的 HTTP 304 缓存残留。
+- **新机 Spotify 首页 `country=CN → US` 自动生效**：
+  - `patch_am_native.sh` 与 `update-media-ui.sh` 的 HTML 注入列表扩展至全部 `spotify/*.html` 入口页（含 `spotify/home.html`、`spotify/browse.html`、`spotify/library.html`、`spotify/login.html` 等），确保新车直接进入 Spotify 首页即可自动加载 `apple-lossless-ui.js` 的 `country=CN → US` 与 `market=CN → from_token` 重写。
+
 ## 3.6.5
 
 - 离线升级脚本 `deploy/admin-upgrade.sh` 加固：升级成功后自动清理历史备份目录 `$session/prior` 与过期锁目录 `offline-stale.$$`，避免长期堆积；`safe_path()` / `put()` 支持跨版本新增子目录文件并保持逐级真实路径校验。

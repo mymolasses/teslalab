@@ -4,7 +4,7 @@
 #   - 与 patch_region_unlock.sh 完全正交：若 libQtCarGUI.so.1.0.0 已挂载可写副本，原地追加 18 处补丁 (v14 安全返回)，绝不覆盖地区解锁补丁；
 #   - 统一处理 libQtCarMediaV2.so.1.0.0 (1 处) + libQtCarGUI.so.1.0.0 (18 处) + XPin 白名单 (保持 XPIN=1)；
 #   - 统一热挂载 media_card.uiml / media_browse.uiml / 10 枚日夜间音质徽章 PNG；
-#   - 统一同步 apple-lossless-ui.js (tl-3.6.5)、_am_wasm、Bridge 守护 (18765 网易云 yrc 逐字歌词 / USB 曲库) 与 9 个 HTML 注入。
+#   - 统一同步 apple-lossless-ui.js (tl-3.6.6)、_am_wasm、Bridge 守护 (18765 网易云 yrc 逐字歌词 / USB 曲库) 与 9 个 HTML 注入。
 # 用法:
 #   sh patch_am_native.sh --apply [--restart]
 #   sh patch_am_native.sh --restore [--restart]
@@ -36,8 +36,10 @@ NIGHT_ORIG="/usr/tesla/UI/assets/night/media"
 DAY_RUN="/run/media_assets_day"
 NIGHT_RUN="/run/media_assets_night"
 
+WEBAPP_ORIG="/opt/media-webapp"
 WEBAPP_DIR="/home/tesla/media-webapp"
 BRIDGE_DIR="/home/tesla/am-lossless"
+WEBAPP_HTMLS="200.html index.html apple.html apple/browse.html apple/library.html apple/listen_now.html apple/login.html apple/now_playing.html apple/radio.html spotify/home.html spotify/browse.html spotify/library.html spotify/login.html spotify/account.html spotify/browse/liked_songs.html spotify/browse/your_episodes.html spotify/profile/me.html"
 
 XPIN_ENFORCE="/sys/kernel/security/xpin/enforce"
 
@@ -47,6 +49,28 @@ DO_RESTART=0
 
 is_mounted() {
     grep -q " $1 " /proc/mounts 2>/dev/null
+}
+
+webapp_is_complete() {
+    [ -s "$1/index.html" ] && [ -s "$1/200.html" ] && [ -s "$1/apple.html" ]
+}
+
+ensure_media_webapp() {
+    if webapp_is_complete "$WEBAPP_DIR"; then
+        return 0
+    fi
+    if is_mounted "$WEBAPP_ORIG"; then
+        umount -l "$WEBAPP_ORIG" || { echo "无法卸载残缺的 ${WEBAPP_ORIG} 挂载" >&2; return 1; }
+    fi
+    if ! webapp_is_complete "$WEBAPP_ORIG"; then
+        echo "原厂媒体目录不完整: ${WEBAPP_ORIG}" >&2
+        return 1
+    fi
+    mkdir -p "$WEBAPP_DIR"
+    cp -a "${WEBAPP_ORIG}/." "$WEBAPP_DIR/"
+    chown -R tesla:tesla "$WEBAPP_DIR" 2>/dev/null || true
+    webapp_is_complete "$WEBAPP_DIR" || { echo "初始化媒体目录失败: ${WEBAPP_DIR}" >&2; return 1; }
+    echo "OK initialized ${WEBAPP_DIR} from ${WEBAPP_ORIG}"
 }
 
 read_hex_n() {
@@ -169,8 +193,15 @@ if [ "$MODE" = "--restore" ]; then
     if is_mounted "$DAY_ORIG"; then umount -l "$DAY_ORIG" || exit 1; fi
     if is_mounted "$NIGHT_ORIG"; then umount -l "$NIGHT_ORIG" || exit 1; fi
     rm -rf "$DAY_RUN" "$NIGHT_RUN"
+    if [ -x "${BRIDGE_DIR:-/home/tesla/am-lossless}/start-am-lossless.sh" ]; then
+        /bin/sh "${BRIDGE_DIR:-/home/tesla/am-lossless}/start-am-lossless.sh" --stop >/dev/null 2>&1 || true
+    fi
+    if is_mounted "${WEBAPP_ORIG:-/opt/media-webapp}"; then
+        umount -l "${WEBAPP_ORIG:-/opt/media-webapp}" || exit 1
+    fi
     echo "AM_NATIVE_RESTORED XPIN=$(cat "$XPIN_ENFORCE" 2>/dev/null || echo -)"
     if [ "$DO_RESTART" -eq 1 ]; then
+        rm -rf /home/chromium-app/.cache/* 2>/dev/null || true
         sv restart media-webapp-server qtcar-mediaserver qtcar chromium-app 2>&1 || true
     fi
     exit 0
@@ -243,7 +274,8 @@ if [ "$MODE" = "--apply" ]; then
         echo "OK mounted media_browse.uiml"
     fi
 
-    # 3. 热挂载日/夜间音质徽章 PNG
+    # 3. 准备完整媒体网页目录，并热挂载日/夜间音质徽章 PNG
+    ensure_media_webapp || exit 1
     if [ -d "${BUNDLE_DIR}/badges/day" ] && [ -d "${BUNDLE_DIR}/badges/night" ]; then
         if ! is_mounted "$DAY_ORIG"; then
             rm -rf "$DAY_RUN" && mkdir -p "$DAY_RUN"
@@ -271,18 +303,21 @@ if [ "$MODE" = "--apply" ]; then
             rm -rf "${WEBAPP_DIR}/_am_wasm"
             cp -a "${BUNDLE_DIR}/webapp/_am_wasm" "${WEBAPP_DIR}/_am_wasm"
         fi
-        for hf in 200.html index.html apple.html apple/browse.html apple/library.html apple/listen_now.html apple/login.html apple/now_playing.html apple/radio.html; do
+        for hf in $WEBAPP_HTMLS; do
             hp="${WEBAPP_DIR}/${hf}"
             if [ -f "$hp" ]; then
                 if grep -q 'apple-lossless-ui\.js' "$hp"; then
-                    sed -i -E 's|/apple-lossless-ui\.js(\?v=[^"]*)?"|/apple-lossless-ui.js?v=tl-3.6.5"|g' "$hp"
+                    sed -i -E 's|/apple-lossless-ui\.js(\?v=[^"]*)?"|/apple-lossless-ui.js?v=tl-3.6.6"|g' "$hp"
                 else
-                    sed -i 's|</body>|<script src="/apple-lossless-ui.js?v=tl-3.6.5" defer></script></body>|' "$hp"
+                    sed -i 's|</body>|<script src="/apple-lossless-ui.js?v=tl-3.6.6" defer></script></body>|' "$hp"
                 fi
             fi
         done
+        for core_hf in index.html 200.html apple.html; do
+            grep -q 'apple-lossless-ui\.js' "${WEBAPP_DIR}/${core_hf}" || { echo "核心媒体页面未完成注入: ${core_hf}" >&2; exit 1; }
+        done
         chown -R tesla:tesla "${WEBAPP_DIR}/apple-lossless-ui.js" "${WEBAPP_DIR}/_am_wasm" 2>/dev/null || true
-        echo "OK synced media-webapp (tl-3.6.5)"
+        echo "OK synced media-webapp (tl-3.6.6)"
     fi
 
     # 5. 同步 Bridge 与守护脚本并拉起服务

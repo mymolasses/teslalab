@@ -49,7 +49,20 @@ if [ "$source_dir" != "$BASE" ]; then
     chmod 0755 "$BASE/am-supervisor.sh" "$BASE/start-am-lossless.sh" "$BASE/usb-http-handler.sh"
 fi
 
-# 1. 确保 /opt/media-webapp 绑定到可写源目录
+# 1. 确保 /opt/media-webapp 绑定到完整的可写源目录（缺失核心 HTML 时先补拷原厂基底，仍不完整则拒绝挂载）
+if ! [ -s "${WEB}/index.html" ] || ! [ -s "${WEB}/200.html" ] || ! [ -s "${WEB}/apple.html" ]; then
+    if ! grep -q " /opt/media-webapp " /proc/mounts 2>/dev/null && \
+       [ -s "/opt/media-webapp/index.html" ] && [ -s "/opt/media-webapp/200.html" ] && [ -s "/opt/media-webapp/apple.html" ]; then
+        mkdir -p "${WEB}"
+        cp -a /opt/media-webapp/. "${WEB}/"
+        chown -R tesla:tesla "${WEB}" 2>/dev/null || true
+        echo "[start] initialized ${WEB} from /opt/media-webapp"
+    fi
+fi
+if ! [ -s "${WEB}/index.html" ] || ! [ -s "${WEB}/200.html" ] || ! [ -s "${WEB}/apple.html" ]; then
+    echo "[start] 拒绝挂载: ${WEB} 缺少原厂 HTML 入口文件" >&2
+    exit 1
+fi
 if ! grep -q " /opt/media-webapp " /proc/mounts 2>/dev/null; then
     mount --bind "${WEB}" /opt/media-webapp
     echo "[start] bind-mounted ${WEB} -> /opt/media-webapp"
