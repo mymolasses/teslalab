@@ -122,7 +122,7 @@ hostname = owner-api.vn.cloud.tesla.cn
 
 ### 界面预览
 
-以下截图来自 TeslaLab v3.5.0 实际控制台页面，使用模拟数据展示不同状态（v3.6.0 控制台主布局一致，提示弹窗已统一为原厂风格）。点击图片可查看原图。
+以下是 TeslaLab v3.6.6 控制台的日间和夜间截图，使用模拟数据。首页第一张卡片同时显示 APE 等级和 FSD 下发状态。点击图片可查看原图。
 
 | 日间模式 | 夜间模式 |
 | :---: | :---: |
@@ -131,7 +131,7 @@ hostname = owner-api.vn.cloud.tesla.cn
 | [![分栏版日间 FSD 与 APE 摘要](./docs/screenshots/split-day.png)](./docs/screenshots/split-day.png) | [![分栏版夜间 FSD 与 APE 摘要](./docs/screenshots/split-night.png)](./docs/screenshots/split-night.png) |
 | **分栏版 · FSD 与 APE 摘要** | **分栏版 · FSD 与 APE 摘要** |
 
-[查看 FSD 与 APE 详情截图](#ape)
+[FSD 与 APE 详情](#ape) · [Apple Music 设置](#apple-music-settings) · [左下角播放器音质标志](#audio-badges)
 
 ### 离线升级与恢复
 
@@ -175,9 +175,9 @@ hostname = owner-api.vn.cloud.tesla.cn
 
 #### FSD 与 APE 详情
 
-以下截图使用模拟数据，点击图片可查看原图。请对照左右两张卡片的 **生效状态（Effective）**；日夜模式只影响外观。
+页面顶部左侧显示 **APE 生效等级**，右侧显示 **FSD 配置下发状态**。下方可分别核对 APE 和 APEB 的生效状态。两张截图使用不同的模拟数据，日夜模式仅影响外观。
 
-| 正常 · 主备均为 ![self-driving](./docs/badges/self-driving.svg)（融合版 · 日间） | 降级 · 主备均为 ![enhanced](./docs/badges/enhanced.svg)（分栏版 · 夜间） |
+| 日间 · **self-driving** · 已下发（4/4） | 夜间 · **enhanced** · 部分下发（3/4） |
 | :---: | :---: |
 | [![融合版日间 FSD 与 APE 详情，主备节点均显示 self-driving](./docs/screenshots/ape-hybrid-day.png)](./docs/screenshots/ape-hybrid-day.png) | [![分栏版夜间 FSD 与 APE 详情，主备节点均显示 enhanced](./docs/screenshots/ape-split-night.png)](./docs/screenshots/ape-split-night.png) |
 
@@ -230,6 +230,18 @@ hostname = owner-api.vn.cloud.tesla.cn
 **日常使用推荐优先播放 U 盘里的 FLAC。** 在网络稳定时先将常听的歌曲保存到 U 盘，在 **设置 → 下载与离线** 中保持「优先匹配 U 盘离线无损」开启。下次播放命中本地文件时，无需等待在线音频加载。
 
 也可以在 **设置 → 音质与无损** 中开启「在线实时流接管」，在「播放降级策略」中选择「强制 FLAC」。在线播放受车机网络和后端连接质量影响，信号较弱或网络波动时可能起播慢、缓冲或卡顿，因此实时流接管默认关闭。
+
+<a name="apple-music-settings"></a>
+
+### Apple Music 设置预览
+
+在 **音质与无损** 中选择播放策略，在 **下载与离线** 中确认 U 盘是否已挂载、剩余空间是否充足。以下两张截图使用实车安装的 Apple Music 增强脚本和车机样式在本地渲染，开关和 U 盘数据仅作示例。
+
+| 日间 · 音质与无损 | 夜间 · 下载与离线 |
+| :---: | :---: |
+| [![Apple Music 音质设置，包含在线实时流接管和播放降级策略](./docs/screenshots/apple-quality.png)](./docs/screenshots/apple-quality.png) | [![Apple Music 下载设置，包含 U 盘状态和离线无损优先选项](./docs/screenshots/apple-downloads.png)](./docs/screenshots/apple-downloads.png) |
+
+<a name="audio-badges"></a>
 
 ### Apple Music 与 Spotify 的音质标志
 
