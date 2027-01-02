@@ -6,7 +6,7 @@ with tempfile.TemporaryDirectory() as tmp:
     root=Path(tmp)
     (root/'config.json').write_text('existing')
     block=src[src.index('stage_voice_files()'):src.index('\n}',src.index('stage_voice_files()')) + 2].replace('/run/gemini-proxy',tmp)
-    assert 'xpin' not in block.lower()
+    assert '/sys/kernel/security/xpin/exceptions' not in block.lower()
     start = '# BEGIN gemini-worker\n'
     end = '# END gemini-worker'
     worker = src.split(start)[1].split(end)[0]

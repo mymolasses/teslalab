@@ -22,6 +22,12 @@ for binary in tailscale tailscaled; do
         candidate="$stage/$binary"
         cp "$DIR/bin/$binary" "$candidate"
         chmod 0755 "$candidate"
+        for _xh in /home/tesla/xpin_register.sh /run/cockpit/scripts/xpin_register.sh /home/tesla/root-cockpit/scripts/xpin_register.sh; do
+            if [ -x "$_xh" ]; then
+                /bin/sh "$_xh" "$candidate" >/dev/null 2>&1 || true
+                break
+            fi
+        done
     fi
     version_arg=--version
     [ "$binary" != tailscale ] || version_arg=version

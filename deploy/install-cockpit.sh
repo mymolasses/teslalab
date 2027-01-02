@@ -74,11 +74,15 @@ mkdir -p "${RUN_DIR}/scripts" "${MERGED_DIR}"
 chmod 0755 "${RUN_DIR}" "${RUN_DIR}/scripts" "${MERGED_DIR}"
 
 # 强制同步最新脚本与配置到 /home/tesla，防止旧脚本残留干扰
-for f in apply_feature_norestart.sh cap_run.sh install_teslahook.sh start_allplay.sh start_remote_screen.sh patch_region_unlock.sh patch_dashcam_limit.sh patch_grok_doubao.sh patch_am_native.sh patch_sr_enhance.sh toolbox_ops.sh; do
+for f in xpin_register.sh apply_feature_norestart.sh cap_run.sh install_teslahook.sh start_allplay.sh start_remote_screen.sh patch_region_unlock.sh patch_dashcam_limit.sh patch_grok_doubao.sh patch_am_native.sh patch_sr_enhance.sh toolbox_ops.sh; do
     if [ -f "${SCRIPT_DIR}/scripts/${f}" ]; then
-        cp -f "${SCRIPT_DIR}/scripts/${f}" "/home/tesla/${f}"
-        chmod 0755 "/home/tesla/${f}"
-        chown tesla:tesla "/home/tesla/${f}" 2>/dev/null || true
+        if [ "$f" = xpin_register.sh ] && { [ -e "/home/tesla/${f}" ] || [ -L "/home/tesla/${f}" ]; } && ! grep -q "does not manage XPin" "/home/tesla/${f}" 2>/dev/null; then
+            echo "  -> preserved /home/tesla/${f}"
+        else
+            cp -f "${SCRIPT_DIR}/scripts/${f}" "/home/tesla/${f}"
+            chmod 0755 "/home/tesla/${f}"
+            chown tesla:tesla "/home/tesla/${f}" 2>/dev/null || true
+        fi
         cp -f "${SCRIPT_DIR}/scripts/${f}" "${RUN_DIR}/scripts/${f}"
         chmod 0755 "${RUN_DIR}/scripts/${f}"
         echo "  -> staged ${RUN_DIR}/scripts/${f}"

@@ -729,7 +729,7 @@ html:not([data-layout=split]) .favorite[data-key=fsd] .moduleState,.picture[data
         <div class="brand-icon">TL</div>
         <div class="brand-meta">
           <div class="brand-title">TeslaLab</div>
-          <span class="brand-ver" id="appVerTag">v3.6.8</span>
+          <span class="brand-ver" id="appVerTag">v3.7.0</span>
         </div>
       </div>
       <button class="side-toggle-btn" onclick="toggleSidebar()" title="收起侧栏">
@@ -879,7 +879,7 @@ html:not([data-layout=split]) .favorite[data-key=fsd] .moduleState,.picture[data
                 <div class="card-title">Apple Music 无损<span class="ver-tag" id="ver-am_native">v1.6.0</span></div>
                 <span class="badge off" id="ov-am-badge"><span class="dot"></span>检测中</span>
               </div>
-              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.6.8 双语逐字歌词</div>
+              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.7.0 双语逐字歌词</div>
             </div>
             <div class="btn-row">
               <button class="btn primary sm" id="amPatchApplyBtn" onclick="applyAmNative(true)">应用补丁</button>
@@ -2601,7 +2601,7 @@ function setAmWidthPreset(v) {
   if (wv) wv.textContent = v + ' px';
 }
 async function applyAmNative(restart) {
-  if (restart && !await askTesla('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.6.8 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
+  if (restart && !await askTesla('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.7.0 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
   toast('正在应用 Apple Music 原生补丁...');
   const r = await api('/api/am_native/apply', { restart, cardWidth:Number(document.getElementById('amWidth').value) });
   logAction('Apple Music 原生补丁: ' + (r.ok ? '成功' : ('失败 ' + r.error)) + '\n' + (r.output || ''));

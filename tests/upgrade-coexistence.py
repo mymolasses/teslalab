@@ -31,9 +31,10 @@ with TemporaryDirectory() as directory:
         binary(home / f"tailscale-kit/bin/{name}", name == "tailscale")
     assert stage().returncode != 0, "a rejected candidate pair must fail"
     assert not any((runtime / f"tailscale-kit/{name}").exists() for name in ("tailscale", "tailscaled"))
-    assert not marker.exists()
+    assert marker.exists()
     assert foreign_list.read_text() == "third-party state\n"
 
+    marker.unlink()
     for name in ("tailscale", "tailscaled"):
         binary(runtime / f"tailscale-kit/{name}", True)
     old_inodes = [(runtime / f"tailscale-kit/{name}").stat().st_ino for name in ("tailscale", "tailscaled")]
@@ -46,7 +47,7 @@ with TemporaryDirectory() as directory:
         binary(home / f"tailscale-kit/bin/{name}", True)
     assert stage().returncode == 0
     assert all((runtime / f"tailscale-kit/{name}").is_file() for name in ("tailscale", "tailscaled"))
-    assert not marker.exists()
+    assert marker.exists()
     assert foreign_list.read_text() == "third-party state\n"
 
 print("PASS Tailscale candidate preflight, runtime inode preservation and foreign XPin state")
@@ -121,9 +122,10 @@ start_rtc() {
 
 for path in [*deploy.rglob("*.sh"), deploy / "root-cockpit.mjs"]:
     script = path.read_text()
-    assert "/home/tesla/xpin_register.sh" not in script, path
     assert "xpin exceptions add" not in script, path
-    assert 'echo 0 > "$XPIN_ENFORCE"' not in script, path
+    if path.name != "xpin_register.sh":
+        assert 'echo 0 > "$XPIN_ENFORCE"' not in script, path
+        assert "/sys/kernel/security/xpin/exceptions" not in script, path
 print("PASS SSH and Tailscale process preservation; RTC preflight and inode-preserving rollback")
 
 kit = (deploy / "tailscale-kit/bin/install-kit.sh").read_text()

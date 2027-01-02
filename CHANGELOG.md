@@ -1,5 +1,12 @@
 # 更新日志 (Changelog)
 
+## 3.7.0
+
+- **全面修复 XPin 兼容与重启自恢复**：
+  - 恢复安全版 `deploy/scripts/xpin_register.sh`（`flock` 互斥、通过 `/sys/kernel/security/xpin/control` ioctl 注册、本地 `/run/.xpin_registered` 记账、自动保留外部 `/run/xpin_libs.list` 与可选 `/home/tesla/xpin_preserve.list`，绝不读写 `/sys/kernel/security/xpin/exceptions`）。
+  - 移除 6 个核心补丁脚本在 `XPIN=1` 下的硬拦截并补回安全注册调用：`patch_am_native.sh`（无损音频）、`install_teslahook.sh`（LD_PRELOAD）、`patch_region_unlock.sh`（SO 区域解锁）、`patch_sr_enhance.sh`（SR 增强）、`patch_grok_doubao.sh`（Grok / 豆包切换）、`patch_dashcam_limit.sh`（行车记录仪时长）。
+  - 补齐 `cockpit-supervisor.sh`（`gemini-proxy` / `libunbuf.so` 与 `xpin_register.sh` 开机同步）、`install-cockpit.sh`（保留第三方自定义 `/home/tesla/xpin_register.sh`）、`tailscale-kit/bin/stage-bins.sh`（重启后 Tailscale 自动注册）、`start_remote_screen.sh`（远程控屏二进制注册）与 `start_allplay.sh`（CarPlay 二进制与集成库注册），确保车机重启后所有模块在 `XPIN=1` 下开箱即用。
+
 ## 3.6.8
 
 - **APE 同步服务状态透出至卡片**：首页「FSD 与 APE」卡片（卡片摘要与展开详情）及 FSD 专题页顶部「APE 生效等级」卡片均直接展示 APE 同步状态与 `service-shell`、`odin-engine` 运行状态，无需再下翻核对。

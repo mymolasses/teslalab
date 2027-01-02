@@ -45,6 +45,12 @@ stage_voice_files() {
         chmod 755 "$dst/$f.tmp.$$" &&
         mv -f "$dst/$f.tmp.$$" "$dst/$f" || return 1
     done
+    for _xh in /home/tesla/xpin_register.sh "${RUN_DIR}/scripts/xpin_register.sh" "${SCRIPT_DIR}/scripts/xpin_register.sh"; do
+        if [ -x "$_xh" ]; then
+            /bin/sh "$_xh" "$dst/gemini-proxy" "$dst/libunbuf.so" >/dev/null 2>&1 || true
+            break
+        fi
+    done
 }
 for launcher in root-cockpit.mjs package-upgrade.mjs package-transaction.mjs; do
     cp "${SCRIPT_DIR}/$launcher" "${RUN_DIR}/.$launcher.$$" &&
@@ -61,7 +67,7 @@ if [ -f "${SCRIPT_DIR}/fc_payload.json" ] && [ ! -f /home/tesla/fc_payload.json 
     cp -f "${SCRIPT_DIR}/fc_payload.json" /home/tesla/fc_payload.json
     chmod 0644 /home/tesla/fc_payload.json
 fi
-for f in apply_feature_norestart.sh cap_run.sh install_teslahook.sh start_allplay.sh start_remote_screen.sh patch_region_unlock.sh patch_dashcam_limit.sh patch_grok_doubao.sh patch_am_native.sh patch_sr_enhance.sh toolbox_ops.sh; do
+for f in xpin_register.sh apply_feature_norestart.sh cap_run.sh install_teslahook.sh start_allplay.sh start_remote_screen.sh patch_region_unlock.sh patch_dashcam_limit.sh patch_grok_doubao.sh patch_am_native.sh patch_sr_enhance.sh toolbox_ops.sh; do
     if [ -f "${SCRIPT_DIR}/scripts/${f}" ]; then
         cp -f "${SCRIPT_DIR}/scripts/${f}" "${RUN_DIR}/scripts/${f}"
         chmod 0755 "${RUN_DIR}/scripts/${f}"

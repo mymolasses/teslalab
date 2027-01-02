@@ -132,6 +132,12 @@ trap 'exit 1' HUP INT TERM
 if [ ! -x "$RTC_BIN" ] || ! cmp -s "$RTC_SRC" "$RTC_BIN"; then
     cp "$RTC_SRC" "$stage/candidate"
     chmod 0755 "$stage/candidate"
+    for _xh in /home/tesla/xpin_register.sh /run/cockpit/scripts/xpin_register.sh /home/tesla/root-cockpit/scripts/xpin_register.sh; do
+        if [ -x "$_xh" ]; then
+            /bin/sh "$_xh" "$stage/candidate" >/dev/null 2>&1 || true
+            break
+        fi
+    done
     if ! timeout 5 "$stage/candidate" -h >/dev/null 2>&1; then
         echo "控屏候选程序未通过执行检查，保留当前服务" >&2
         exit 1
