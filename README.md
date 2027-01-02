@@ -11,14 +11,14 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 >
 > 如果已安装其他项目，请先备份配置，记录各项目版本、启用项和异常发生时间。可自行请 AI 对照脱敏日志和配置差异，查明哪些项目在写入同一设置。请勿上传密钥、令牌或车辆识别码，也不要让 AI 在行驶中修改车机。
 
-## 近期更新
+## 3.6.x 系列近期更新
 
-- **v3.6.4** 首页新增「FSD 与 APE」常用卡片，详情页并排展示 APE 等级和 FSD 下发状态。同步修正导航选项的目标值，提示拦截配置与 3.6.1 默认值的差异。[更新说明](./CHANGELOG.md#364)
+- **CarPlay** 新增 USB 有线连接，继续支持无线连接。
+- **智驾与导航** 首页集中展示 APE 等级和 FSD 下发状态。部分算路、定位和充电站地图设置恢复为原厂值，降低长途导航卡顿和中控重启的风险。
+- **服务兼容** 保留已有 XPin 注册，支持独立管理 SSH 和 Tailscale，修复 Gemini 代理版本号偶尔不显示的问题。
+- **离线升级** 移除车机在线升级入口，支持失败回退和中断恢复，升级成功后自动清理旧备份。
 
-- **v3.6.3** 合入事务升级与中断恢复加固、XPin 多工具共存、独立 Tailscale/SSH 模板，并补充 300 车机 `.so` / `LD_PRELOAD` 适配文档。[完整发布说明](https://github.com/mymolasses/teslalab/releases/tag/v3.6.3)
-- **v3.6.2** 优化 XPin 多工具共存，安装主流程与 Gemini 启动不再自动修改 XPin，并保留车机已有的 `/home/tesla/xpin_register.sh`（在线升级不覆盖也不删除旧版）。[完整发布说明](https://github.com/mymolasses/teslalab/releases/tag/v3.6.2)
-- **v3.6.1** 将部分导航算路、定位和充电站地图开关恢复为原厂设置，降低长途导航时内存暴涨、界面重启和地图卡顿的风险。[完整发布说明](https://github.com/mymolasses/teslalab/releases/tag/v3.6.1)
-- **v3.6.0** 新增 USB 有线 CarPlay，继续支持无线 CarPlay。[完整发布说明](https://github.com/mymolasses/teslalab/releases/tag/v3.6.0)
+[查看各版本完整更新日志](./CHANGELOG.md) · [离线升级与恢复指南](./docs/UPGRADE_RECOVERY_CN.md)
 
 ## 项目须知
 
