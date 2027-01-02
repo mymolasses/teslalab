@@ -13,7 +13,7 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 
 ## 3.6.x 系列近期更新
 
-- **音乐与无损（3.6.6）** 修复新车首次开启 Apple Music 无损未初始化原厂 `/opt/media-webapp` 导致所有音乐 App 异常的问题，增加挂载前 HTML 完整性门禁与还原卸载/清缓存；同步将 `apple-lossless-ui.js` 注入全部 Spotify 入口页，新车直接打开 Spotify 首页即可自动生效 `country=CN → US` 修复。
+- **音乐与无损（3.6.6–3.6.7）** 修复新车首次开启 Apple Music 无损未初始化原厂 `/opt/media-webapp` 导致所有音乐 App 异常的问题，增加挂载前 HTML 完整性门禁与还原卸载/清缓存；同步将 `apple-lossless-ui.js` 注入全部 Spotify 入口页并放宽 Spotify 离线无损接管超时（`1500ms → 6500ms`），新机直接打开 Spotify 首页即可自动生效 `country=CN → US` 与离线 FLAC 切换。
 - **CarPlay** 新增 USB 有线连接，继续支持无线连接（注：Model Y L 新款前排蓝牙 `qca-elektra` / QCA6698 V2.1 上游 AllPlay 暂未适配，当前请使用后排蓝牙）。
 - **智驾与导航** 首页集中展示 APE 等级和 FSD 下发状态。部分算路、定位和充电站地图设置恢复为原厂值，降低长途导航卡顿和中控重启的风险。
 - **服务兼容** 保留已有 XPin 注册，支持独立管理 SSH 和 Tailscale，修复 Gemini 代理版本号偶尔不显示的问题。

@@ -1,5 +1,9 @@
 # 更新日志 (Changelog)
 
+## 3.6.7
+
+- **修复 Spotify 离线无损频繁超时退回原声**：`deploy/am-lossless/webapp/apple-lossless-ui.js` 将 Spotify 离线音轨对齐截止时间由 `1500ms` 放宽至 `6500ms`、`tryPlayUrlFast` 加载超时由 `1500ms` 放宽至 `4500ms`，适配车机 Spotify 切歌时 1.5–4 秒的 HLS + Widevine DRM 加载耗时，实车验证已正常切至 FLAC。
+
 ## 3.6.6
 
 - **修复新车首次启用 Apple Music 无损导致原厂音乐 App 不可用（Issue #3）**：
