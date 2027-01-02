@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>界面画廊 · TeslaLab</title>
+<link rel="stylesheet" href="gallery.css">
+<script defer src="gallery.js"></script>
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="./"><b>TL</b>TeslaLab</a><a href="https://github.com/mymolasses/teslalab#界面预览">返回 GitHub ↗</a></div></header>
+<main class="wrap">
+<h1>界面画廊</h1>
+<p>控制台使用模拟数据。音乐部分包含实车截图和设置预览。</p>
+<nav id="filters" aria-label="筛选截图"></nav>
+<div id="grid"></div>
+<noscript>请启用 JavaScript 查看画廊，或返回 GitHub 查看截图。</noscript>
+</main>
+<dialog aria-labelledby="title">
+<div class="bar">
+ <button id="close" aria-label="关闭大图，返回画廊" title="关闭 (Esc)">×</button>
+ <strong tabindex="-1" autofocus id="title"></strong><span id="count"></span>
+ <a id="popup" target="_blank" rel="noopener noreferrer">新窗口 ↗</a>
+ <a id="raw" target="_blank" rel="noopener noreferrer">原图 ↗</a>
+</div>
+<div id="stage"><img id="photo" draggable="false" alt=""><div id="error" hidden>图片加载失败，请重试或打开原图。</div></div>
+<div class="hint"><span>滚轮缩放 · 拖动查看 · 方向键切图 · Esc 关闭</span><span>双指缩放 · 双击放大 · 左右滑动切图</span></div>
+<footer>
+ <button id="prev" title="上一张 (←)" aria-label="上一张">‹</button>
+ <div class="zoom"><button id="minus" aria-label="缩小">−</button><button id="reset" title="恢复初始大小 (0)" aria-label="重置缩放">100%</button><button id="plus" aria-label="放大">+</button></div>
+ <button id="next" title="下一张 (→)" aria-label="下一张">›</button>
+</footer>
+</dialog>
+</body>
+</html>
