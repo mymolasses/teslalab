@@ -131,7 +131,7 @@ hostname = owner-api.vn.cloud.tesla.cn
 | [![分栏版日间 FSD 与 APE 摘要](./docs/screenshots/split-day.png)](./docs/screenshots/split-day.png) | [![分栏版夜间 FSD 与 APE 摘要](./docs/screenshots/split-night.png)](./docs/screenshots/split-night.png) |
 | **分栏版 · FSD 与 APE 摘要** | **分栏版 · FSD 与 APE 摘要** |
 
-[FSD 与 APE 详情](#ape) · [Apple Music 设置](#apple-music-settings) · [左下角播放器音质标志](#audio-badges)
+[FSD 与 APE 详情](#ape) · [Apple Music 设置](#apple-music-settings) · [Spotify 首页](#spotify-home) · [左下角播放器音质标志](#audio-badges)
 
 ### 离线升级与恢复
 
@@ -241,15 +241,27 @@ hostname = owner-api.vn.cloud.tesla.cn
 | :---: | :---: |
 | [![Apple Music 音质设置，包含在线实时流接管和播放降级策略](./docs/screenshots/apple-quality.png)](./docs/screenshots/apple-quality.png) | [![Apple Music 下载设置，包含 U 盘状态和离线无损优先选项](./docs/screenshots/apple-downloads.png)](./docs/screenshots/apple-downloads.png) |
 
+<a name="spotify-home"></a>
+
+### Spotify 首页与快捷入口
+
+在 Spotify 首页顶部，「我的收藏」右侧依次是 **歌词、下载、设置**。点击下方实车截图可查看原图。
+
+| Spotify 首页 · 夜间模式 | 右上角快捷入口 |
+| :---: | :---: |
+| [![车机 Spotify 首页，顶部显示歌词、下载和设置](./docs/screenshots/spotify-home.png)](./docs/screenshots/spotify-home.png) | [![Spotify 右上角的歌词、下载、设置按钮](./docs/screenshots/spotify-controls.png)](./docs/screenshots/spotify-controls.png) |
+
 <a name="audio-badges"></a>
 
 ### Apple Music 与 Spotify 的音质标志
 
 播放 Apple Music 或 Spotify 时，查看车机**左下角原生播放器**的音质标志，就能判断当前使用的音源。切换到蓝牙、CarPlay 等其他音源后，标志会隐藏。
 
-**Apple Music 实车截图（夜间模式）**　歌名前的黄色 **FLAC** 标志表示当前正在播放 FLAC 无损音轨。
+下方是夜间模式下的实车截图。看歌名前的标志，黄色 **FLAC** 表示正在播放无损音轨，绿色 **OGG** 表示正在播放 Spotify 原生音源。
 
-[![车机左下角的 Apple Music 原生播放器，歌名前显示黄色 FLAC 音源标志](./docs/screenshots/apple-player-flac.png)](./docs/screenshots/apple-player-flac.png)
+| Apple Music · FLAC | Spotify · OGG |
+| :---: | :---: |
+| [![Apple Music 原生播放器，歌名前显示黄色 FLAC 标志](./docs/screenshots/apple-player-flac.png)](./docs/screenshots/apple-player-flac.png) | [![Spotify 原生播放器，歌名前显示绿色 OGG 标志](./docs/screenshots/spotify-player-ogg.png)](./docs/screenshots/spotify-player-ogg.png) |
 
 以下是播放器在日间和夜间使用的音质标志。
 
