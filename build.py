@@ -84,7 +84,7 @@ for args in [['vet','./...'],['test','-race','-timeout=30s','./...']]:
     subprocess.run(['go',*args],cwd=proxy,check=True)
 subprocess.run(['go','build','-trimpath','-buildvcs=false','-ldflags','-s -w -buildid= -X main.version='+version,'-o',str((target/proxy).resolve()),'.'],cwd=proxy,env=dict(os.environ,GOOS='linux',GOARCH='amd64',CGO_ENABLED='0'),check=True)
 assert (target/'libunbuf.so').is_file()
-assert set(x.name for x in target.iterdir())=={'libunbuf.so','gemini-proxy'}
+assert set(x.name for x in target.iterdir())=={'libunbuf.so','libwaketap.so','gemini-proxy'}
 rtc_src=Path('remote-screen-rtc')
 if (rtc_src/'main.go').exists():
     for args in [['vet','./...'],['test','-race','-timeout=40s','./...']]:

@@ -32,17 +32,23 @@ type GeminiCallbacks struct {
 type GeminiLiveClient struct {
 	chat         conversation
 	apiKey       string
-	model        string
-	voice        string
-	proxyURL     string
-	systemPrompt string
-	cb           GeminiCallbacks
+	model                string
+	voice                string
+	proxyURL             string
+	systemPrompt         string
+	vadSilenceDurationMs int
+	vadPrefixPaddingMs   int
+	vadStartSensitivity  string
+	vadEndSensitivity    string
+	vadActivityHandling  string
+	cb                   GeminiCallbacks
 
 	mu          sync.Mutex
 	conn        *websocket.Conn
 	closed      bool
-	ready, done chan struct{}
-	readyOnce   sync.Once
+	ready, done     chan struct{}
+	readyOnce       sync.Once
+	turnHasOutTrans bool
 }
 
 func NewGeminiLiveClient(cfg Config, systemPrompt string, cb GeminiCallbacks) *GeminiLiveClient {
@@ -55,13 +61,49 @@ func NewGeminiLiveClient(cfg Config, systemPrompt string, cb GeminiCallbacks) *G
 		voice = "Kore"
 	}
 	return &GeminiLiveClient{
-		apiKey:       strings.TrimSpace(cfg.GeminiAPIKey),
-		model:        model,
-		voice:        voice,
-		proxyURL:     strings.TrimSpace(cfg.ProxyURL),
-		systemPrompt: systemPrompt,
-		cb:           cb,
+		apiKey:               strings.TrimSpace(cfg.GeminiAPIKey),
+		model:                model,
+		voice:                voice,
+		proxyURL:             strings.TrimSpace(cfg.ProxyURL),
+		systemPrompt:         systemPrompt,
+		vadSilenceDurationMs: cfg.VADSilenceDurationMs,
+		vadPrefixPaddingMs:   cfg.VADPrefixPaddingMs,
+		vadStartSensitivity:  strings.TrimSpace(cfg.VADStartSensitivity),
+		vadEndSensitivity:    strings.TrimSpace(cfg.VADEndSensitivity),
+		vadActivityHandling:  strings.TrimSpace(cfg.VADActivityHandling),
+		cb:                   cb,
 	}
+}
+
+func (g *GeminiLiveClient) realtimeInputConfig() map[string]any {
+	silenceMs := g.vadSilenceDurationMs
+	if silenceMs <= 0 {
+		silenceMs = 400
+	}
+	prefixMs := g.vadPrefixPaddingMs
+	if prefixMs <= 0 {
+		prefixMs = 250
+	}
+	startSens := g.vadStartSensitivity
+	if startSens == "" {
+		startSens = "START_SENSITIVITY_LOW"
+	}
+	endSens := g.vadEndSensitivity
+	if endSens == "" {
+		endSens = "END_SENSITIVITY_HIGH"
+	}
+	cfg := map[string]any{
+		"automaticActivityDetection": map[string]any{
+			"silenceDurationMs":        silenceMs,
+			"prefixPaddingMs":          prefixMs,
+			"startOfSpeechSensitivity": startSens,
+			"endOfSpeechSensitivity":   endSens,
+		},
+	}
+	if g.vadActivityHandling != "" {
+		cfg["activityHandling"] = g.vadActivityHandling
+	}
+	return cfg
 }
 
 func readUpstreamDNS() []string {
@@ -246,12 +288,7 @@ func (g *GeminiLiveClient) setupOptions(ctx context.Context, conn *websocket.Con
 		"setup": map[string]any{
 			"model":            modelName,
 			"generationConfig": genCfg,
-			"realtimeInputConfig": map[string]any{
-				"automaticActivityDetection": map[string]any{
-					"silenceDurationMs":      240,
-					"endOfSpeechSensitivity": "END_SENSITIVITY_HIGH",
-				},
-			},
+			"realtimeInputConfig": g.realtimeInputConfig(),
 			"systemInstruction": map[string]any{
 				"parts": []map[string]string{
 					{"text": g.systemPrompt + " 规则：1)仅输出大陆简体普通话，地名按当前城市纠偏同音字再调 navigate_to；回家/去公司直接传 home/work，不追问。2)前方第N个路口左转/右转/掉头必须调 turn_at_intersection(direction,count)。3)涉及控车/导航/媒体/电话必须先调工具再口头确认，严禁未调用就声称已执行；工具完成后回复极简（不超过6字，如“好的已开启”）。"},
@@ -478,6 +515,7 @@ func (g *GeminiLiveClient) handleEvent(data []byte) {
 			ModelTurn *struct {
 				Parts []struct {
 					Text       string `json:"text"`
+					Thought    bool   `json:"thought"`
 					InlineData *struct {
 						MimeType string `json:"mimeType"`
 						Data     string `json:"data"`
@@ -513,6 +551,7 @@ func (g *GeminiLiveClient) handleEvent(data []byte) {
 		return
 	}
 	if sc.Interrupted {
+		g.turnHasOutTrans = false
 		if cb.OnInterrupted != nil {
 			cb.OnInterrupted()
 		}
@@ -531,13 +570,18 @@ func (g *GeminiLiveClient) handleEvent(data []byte) {
 	}
 	if tr := sc.OutputTranscription; tr != nil {
 		if tr.Accumulated != nil && cb.OnModelSnapshot != nil {
+			g.turnHasOutTrans = true
 			cb.OnModelSnapshot(*tr.Accumulated)
 		} else if tr.Text != "" && cb.OnModelText != nil {
+			g.turnHasOutTrans = true
 			cb.OnModelText(tr.Text)
 		}
 	}
 	if sc.ModelTurn != nil {
 		for _, p := range sc.ModelTurn.Parts {
+			if !g.turnHasOutTrans && !p.Thought && p.Text != "" && cb.OnModelText != nil {
+				cb.OnModelText(p.Text)
+			}
 			if p.InlineData != nil && p.InlineData.Data != "" && cb.OnModelAudio != nil {
 				raw, err := base64.StdEncoding.DecodeString(p.InlineData.Data)
 				if err == nil && len(raw) > 0 {
@@ -547,6 +591,7 @@ func (g *GeminiLiveClient) handleEvent(data []byte) {
 		}
 	}
 	if sc.TurnComplete {
+		g.turnHasOutTrans = false
 		defer g.completeInput()
 	}
 	if sc.TurnComplete && cb.OnTurnComplete != nil {

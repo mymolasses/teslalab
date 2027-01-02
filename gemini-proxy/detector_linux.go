@@ -4,6 +4,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"fmt"
 	"io"
 	"log"
@@ -13,6 +14,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+	"unsafe"
 
 	"github.com/ebitengine/purego"
 )
@@ -77,6 +79,13 @@ func detect() error {
 	if hook == 0 || handler(sess, "^result", hook) != 0 {
 		return fmt.Errorf("keyword callback unavailable")
 	}
+
+	// Prefer real hardware mic tap from /usr/bin/wake-word (/dev/shm/teslalab_waketap.ring)
+	// when available, falling back to PipeWire speechrec otherwise.
+	if err := feedFromWakeTap(sess, push, &detected); err == nil {
+		return nil
+	}
+
 	mic := exec.Command("/usr/bin/pw-record", "--target=speechrec", "--rate=16000", "--channels=1", "--format=s16", "-")
 	bindLifetime(mic)
 	mic.Env = append(os.Environ(), "PIPEWIRE_RUNTIME_DIR=/var/run/pipewire", "PIPEWIRE_CONFIG_NAME=tesla-client-wakeword.conf")
@@ -104,6 +113,79 @@ func detect() error {
 		frames++
 		if frames%100 == 0 {
 			watchdog.Reset(6 * time.Second)
+			fmt.Println("pulse")
+		}
+		if !ready {
+			fmt.Println("ready")
+			ready = true
+		}
+		if detected.Swap(false) {
+			fmt.Println("hey_grok")
+		}
+	}
+}
+
+func feedFromWakeTap(sess uintptr, push func(uintptr, string, *byte, uintptr) int32, detected *atomic.Bool) error {
+	const (
+		shmPath   = "/tmp/wake-word/waketap.ring"
+		ringMagic = 0x574B5450
+		hdrSize   = 128
+		ringBytes = 65536
+		ringMask  = ringBytes - 1
+	)
+	f, err := os.Open(shmPath)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil || fi.Size() < hdrSize+ringBytes {
+		return fmt.Errorf("waketap shm too small")
+	}
+	mem, err := syscall.Mmap(int(f.Fd()), 0, hdrSize+ringBytes, syscall.PROT_READ, syscall.MAP_SHARED)
+	if err != nil {
+		return err
+	}
+	defer syscall.Munmap(mem)
+
+	if binary.LittleEndian.Uint32(mem[0:4]) != ringMagic {
+		return fmt.Errorf("waketap bad magic")
+	}
+	wpPtr := (*uint64)(unsafe.Pointer(&mem[16]))
+	rp := atomic.LoadUint64(wpPtr)
+	// Confirm producer is actively advancing before committing to waketap source.
+	time.Sleep(150 * time.Millisecond)
+	if atomic.LoadUint64(wpPtr) == rp {
+		return fmt.Errorf("waketap stalled")
+	}
+
+	var frame [320]byte
+	ready := false
+	frames := 0
+	stallTicks := 0
+	for {
+		wp := atomic.LoadUint64(wpPtr)
+		if wp < rp || wp-rp > ringBytes {
+			rp = wp
+		}
+		if wp-rp < uint64(len(frame)) {
+			time.Sleep(5 * time.Millisecond)
+			stallTicks++
+			if stallTicks > 1200 { // ~6s without audio
+				return fmt.Errorf("waketap audio timeout")
+			}
+			continue
+		}
+		stallTicks = 0
+		for i := 0; i < len(frame); i++ {
+			frame[i] = mem[hdrSize+int((rp+uint64(i))&ringMask)]
+		}
+		rp += uint64(len(frame))
+		if rc := push(sess, "->audio-pcm", &frame[0], uintptr(len(frame))); rc != 0 {
+			return fmt.Errorf("model feed %d", rc)
+		}
+		frames++
+		if frames%100 == 0 {
 			fmt.Println("pulse")
 		}
 		if !ready {

@@ -551,8 +551,7 @@ func (s *sessionBridge) executeVehicleTool(sessionID string, idx int, call ToolC
 			err = s.callCarAssistDBus("/CarAssistControls", "com.tesla.CarAssistControls", "uiMapMode", ctxObj, map[string]any{"mode": val})
 			detail = "已切换地图朝向：" + val
 		case "start_fsd":
-			err = s.callCarAssistDBus("/CarAssistNavigationV2", "com.tesla.CarAssistNavigationV2", "navStartFSD", ctxObj, map[string]any{})
-			detail = "已触发启动 FSD"
+			detail, err = s.executeStartFSD()
 		default:
 			return map[string]any{"ok": false, "error": "unsupported navigation action: " + act}
 		}

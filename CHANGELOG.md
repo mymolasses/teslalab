@@ -1,5 +1,16 @@
 # 更新日志 (Changelog)
 
+## 3.7.1
+
+- **国区双唤醒词共存（「嘿特斯拉」→ 原生语音 + 「Hey Grok」→ Grok/Gemini）**：
+  - 新增 `gemini-proxy/libwaketap.c` 与 `build_waketap.py`，编译 `deploy/gemini-proxy/libwaketap.so` 通过 `/usr/lib/libnssckbi-testlib.so` bind-mount + Minijail 末尾 `-b` 注入 `/usr/bin/wake-word`，从被独占的物理多麦阵列 `/dev/snd/pcmC1D1c`（48kHz 16ch S32_LE）无锁分流降采样至 16kHz S16_LE 写入 `/tmp/wake-word/waketap.ring`，`gemini-proxy` 直接读取环形缓冲实现息屏/待机状态下的本地「Hey Grok」唤醒，同时完全不影响「嘿特斯拉」原生唤醒。
+- **修复语音「启动 FSD」误报成功但实际未启动**：
+  - 新增 `gemini-proxy/start_fsd.go`，避开量产固件中已禁用（`Start FSD from park is only available in development builds`）的 `navStartFSD` 接口，改为先检查 `DAS_autopilotState`、`GUI_startFsdButtonState` 与 `GUI_startFsdButtonUnavailableReason`（不可启动时直接返回中文原因），满足条件时通过 `GUI_startFsdButtonPressed` 触发并轮询确认进入 `ActiveFsd` 后自动复位，彻底杜绝未启动却口头播报已启动的问题。
+- **Gemini Live 车内防误打断调优（方案 A）与左下角字幕修复**：
+  - `realtimeInputConfig.automaticActivityDetection` 默认调整为 `startOfSpeechSensitivity: START_SENSITIVITY_LOW`、`prefixPaddingMs: 250`、`silenceDurationMs: 400`、`endOfSpeechSensitivity: END_SENSITIVITY_HIGH`，并支持在 `config.json` 通过 `vad_*` 字段自定义覆写（含 `vad_activity_handling: "NO_INTERRUPTION"`），大幅减少车内咳嗽/路噪或换气停顿导致的回复被打断。
+  - 修复 `gemini-4-live` 等模型未返回 `outputTranscription` 时左下角不显示回复字幕的问题，补齐非 `thought` 文本兜底与结束强制刷新。
+- **沉淀车机开发与 XPin 安全规范**：新增 `docs/DEVELOPMENT_GUARDRAILS.md`，固化 XPin 红线（严禁读写 `exceptions`、统一 `xpin_register.sh` 合并注册、禁止 `XPIN=1` 硬阻断）、Minijail+AppArmor 注入与 FSD/控车状态回读规范。
+
 ## 3.7.0
 
 - **全面修复 XPin 兼容与重启自恢复**：

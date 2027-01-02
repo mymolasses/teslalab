@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"strings"
 	"sync"
 	"time"
@@ -127,7 +128,9 @@ func (s *sessionBridge) schedule(g *GeminiLiveClient) {
 			c.cues = c.cues[1:]
 		}
 		if end >= 0 {
-			_ = s.sendCtrl(s.captionFrame(c.text[:end]))
+			if err := s.sendCtrl(s.captionFrame(c.text[:end])); err != nil {
+				log.Printf("[CAPTION] send err: %v", err)
+			}
 		}
 		s.schedule(g)
 	})
@@ -144,8 +147,12 @@ func (s *sessionBridge) finishCaptions(flush bool) {
 		c.timer = nil
 	}
 	c.generation++
-	if flush && len(c.cues) > 0 {
-		_ = s.sendCtrl(s.captionFrame(c.text))
+	if flush && c.text != "" {
+		if err := s.sendCtrl(s.captionFrame(c.text)); err != nil {
+			log.Printf("[CAPTION] flush err: %v", err)
+		} else {
+			log.Printf("[CAPTION] flushed len=%d", len(c.text))
+		}
 	}
 	c.text = ""
 	c.cues = nil

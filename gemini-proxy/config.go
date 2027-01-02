@@ -31,8 +31,13 @@ type Config struct {
 	ProxyURL      string `json:"proxy_url"`
 	SystemPrompt  string `json:"system_prompt"`
 	DumpOggDir    string `json:"dump_ogg_dir"`
-	FFmpegPath    string `json:"ffmpeg_path"`
-	LogPath       string `json:"log_path"`
+	FFmpegPath           string `json:"ffmpeg_path"`
+	LogPath              string `json:"log_path"`
+	VADSilenceDurationMs int    `json:"vad_silence_duration_ms,omitempty"`
+	VADPrefixPaddingMs   int    `json:"vad_prefix_padding_ms,omitempty"`
+	VADStartSensitivity  string `json:"vad_start_sensitivity,omitempty"`
+	VADEndSensitivity    string `json:"vad_end_sensitivity,omitempty"`
+	VADActivityHandling  string `json:"vad_activity_handling,omitempty"`
 }
 
 func defaultConfig() Config {

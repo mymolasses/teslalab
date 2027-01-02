@@ -45,12 +45,31 @@ stage_voice_files() {
         chmod 755 "$dst/$f.tmp.$$" &&
         mv -f "$dst/$f.tmp.$$" "$dst/$f" || return 1
     done
+    if [ -w /run ] && [ -f "$SCRIPT_DIR/gemini-proxy/libwaketap.so" ]; then
+        if [ ! -x /run/libwaketap.so ] || ! cmp -s "$SCRIPT_DIR/gemini-proxy/libwaketap.so" /run/libwaketap.so; then
+            cp "$SCRIPT_DIR/gemini-proxy/libwaketap.so" "/run/libwaketap.so.tmp.$$" &&
+            chmod 755 "/run/libwaketap.so.tmp.$$" &&
+            mv -f "/run/libwaketap.so.tmp.$$" /run/libwaketap.so || true
+        fi
+    fi
     for _xh in /home/tesla/xpin_register.sh "${RUN_DIR}/scripts/xpin_register.sh" "${SCRIPT_DIR}/scripts/xpin_register.sh"; do
         if [ -x "$_xh" ]; then
-            /bin/sh "$_xh" "$dst/gemini-proxy" "$dst/libunbuf.so" >/dev/null 2>&1 || true
+            /bin/sh "$_xh" "$dst/gemini-proxy" "$dst/libunbuf.so" /run/libwaketap.so >/dev/null 2>&1 || true
             break
         fi
     done
+    if [ -x /run/libwaketap.so ] && [ -f /usr/lib/libnssckbi-testlib.so ] && [ -f /etc/wake-word.vars ]; then
+        if ! grep -q " /usr/lib/libnssckbi-testlib.so " /proc/mounts 2>/dev/null; then
+            mount --bind /run/libwaketap.so /usr/lib/libnssckbi-testlib.so 2>/dev/null || true
+        fi
+        if ! grep -q "libnssckbi-testlib.so" /etc/wake-word.vars 2>/dev/null; then
+            cp -f /etc/wake-word.vars /run/wake-word.vars &&
+            printf '\neval "$(declare -f RunSandbox | sed "s|MINIJAIL_ARGS --|MINIJAIL_ARGS -b/usr/lib/libnssckbi-testlib.so,/usr/lib/libnssckbi-testlib.so --|")"\nexport LD_PRELOAD=/usr/lib/libnssckbi-testlib.so\n' >> /run/wake-word.vars &&
+            chmod 0644 /run/wake-word.vars &&
+            mount --bind /run/wake-word.vars /etc/wake-word.vars 2>/dev/null &&
+            sv restart /service/wake-word >/dev/null 2>&1 || true
+        fi
+    fi
 }
 for launcher in root-cockpit.mjs package-upgrade.mjs package-transaction.mjs; do
     cp "${SCRIPT_DIR}/$launcher" "${RUN_DIR}/.$launcher.$$" &&

@@ -13,13 +13,14 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 
 ## 3.7.x / 3.6.x 近期更新
 
+- **双唤醒词、语音启动 FSD 修复与 Gemini 防误打断（3.7.1）** 新增 `libwaketap.so` 无锁分流国区物理多麦阵列，实现「嘿特斯拉」与「Hey Grok」双唤醒词共存；修复语音「启动 FSD」因量产固件禁用 `navStartFSD` 导致误报成功的问题，改为前置校验 + `GUI_startFsdButtonPressed` 真实触发与状态回读；Gemini Live 默认启用车内防误打断参数（`START_SENSITIVITY_LOW`、`prefixPaddingMs: 250`、`silenceDurationMs: 400`）并修复左下角回复字幕；新增[车机开发与 XPin 安全规范](./docs/DEVELOPMENT_GUARDRAILS.md)。
 - **XPin 全链路兼容修复（3.7.0）** 恢复安全版 `xpin_register.sh`（`flock` + `control` ioctl，保留外部清单、绝不读写 `exceptions`），并全面补齐无损音频、SO 区域解锁、LD_PRELOAD、SR 增强、Grok/豆包切换、行车记录仪时长、Gemini 代理、Tailscale、远程控屏与 CarPlay 在车机重启后 `XPIN=1` 下的自动白名单注册，避免重启后各项开关与服务启动失败。
 - **智驾与导航（3.6.8）** 首页与 FSD 专题页的 APE 卡片集中展示 APE 等级、FSD 下发状态以及同步服务（`service-shell` / `odin-engine`）运行状态。部分算路、定位和充电站地图设置恢复为原厂值，降低长途导航卡顿和中控重启的风险。
 - **音乐与无损（3.6.6–3.6.7）** 修复新车首次开启 Apple Music 无损未初始化原厂 `/opt/media-webapp` 导致所有音乐 App 异常的问题，增加挂载前 HTML 完整性门禁与还原卸载/清缓存；同步将 `apple-lossless-ui.js` 注入全部 Spotify 入口页并放宽 Spotify 离线无损接管超时（`1500ms → 6500ms`），新机直接打开 Spotify 首页即可自动生效 `country=CN → US` 与离线 FLAC 切换。
 - **CarPlay** 新增 USB 有线连接，继续支持无线连接（注：Model Y L 新款前排蓝牙 `qca-elektra` / QCA6698 V2.1 上游 AllPlay 暂未适配，当前请使用后排蓝牙）。
 - **离线升级** 移除车机在线升级入口，支持失败回退和中断恢复，升级成功后自动清理旧备份。
 
-[查看各版本完整更新日志](./CHANGELOG.md) · [离线升级与恢复指南](./docs/UPGRADE_RECOVERY_CN.md)
+[查看各版本完整更新日志](./CHANGELOG.md) · [离线升级与恢复指南](./docs/UPGRADE_RECOVERY_CN.md) · [车机开发与 XPin 安全规范](./docs/DEVELOPMENT_GUARDRAILS.md)
 
 ## 项目须知
 
