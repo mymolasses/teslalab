@@ -1,5 +1,10 @@
 # 更新日志 (Changelog)
 
+## 3.6.5
+
+- 离线升级脚本 `deploy/admin-upgrade.sh` 加固：升级成功后自动清理历史备份目录 `$session/prior` 与过期锁目录 `offline-stale.$$`，避免长期堆积；`safe_path()` / `put()` 支持跨版本新增子目录文件并保持逐级真实路径校验。
+- 修复 `/api/status` 首次请求或间隔超过 10 秒时 `module_versions.gemini_proxy` 回退显示 `—` 的问题：保留非阻塞探活语义，在采集命令完成后读取最新探活结果。
+
 ## 3.6.4
 
 - 移除车机整包升级按钮、在线下载接口和状态轮询。新增独立的管理员离线升级和中断恢复入口，保留原有网络服务。详见[升级与恢复](./docs/UPGRADE_RECOVERY_CN.md)。

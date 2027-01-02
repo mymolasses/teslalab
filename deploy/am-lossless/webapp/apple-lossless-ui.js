@@ -7,7 +7,7 @@
   "use strict";
   if (window.__AM_LOSSLESS_UI_LOADED__) return;
   window.__AM_LOSSLESS_UI_LOADED__ = true;
-  window.__TESLALAB_MEDIA_VERSION__ = "tl-3.6.4";
+  window.__TESLALAB_MEDIA_VERSION__ = "tl-3.6.5";
 
   // 修复国行车机 Spotify API 请求携带 country=CN 导致首页 /views/personalized-recommendations 报 400
   (function patchSpotifyCountry() {
@@ -1141,7 +1141,7 @@
     if (!wasmPlayerPromise) {
       wasmPlayerPromise = new Promise(function (resolve, reject) {
         var sc = document.createElement("script");
-        sc.src = "/_am_wasm/am-wasm-player.js?v=tl-3.6.4";
+        sc.src = "/_am_wasm/am-wasm-player.js?v=tl-3.6.5";
         sc.onload = function () {
           if (window.AmWasmPlayer) resolve(window.AmWasmPlayer);
           else reject(new Error("AmWasmPlayer 未加载"));
@@ -3431,7 +3431,7 @@
     guardedStop.__tlGuard = true;
     try {
       mk.stop = guardedStop;
-      if (mk.stop === guardedStop) console.info("[AM_LOSSLESS] QUEUE_STOP_GUARD tl-3.6.4");
+      if (mk.stop === guardedStop) console.info("[AM_LOSSLESS] QUEUE_STOP_GUARD tl-3.6.5");
     } catch (e) { console.warn("[AM_LOSSLESS] QUEUE_STOP_GUARD unavailable"); }
   }
 

@@ -68,12 +68,16 @@ wait_for_build() {
     done
     return 1
 }
-# Only regular files with existing real parent directories may be replaced.
+# Only regular files under real (non-symlink) directories may be replaced or created.
 safe_path() {
     case "$2" in /*|*..*|*//*|''|*[!A-Za-z0-9_./+-]*) return 1;; esac
-    parent=$(dirname "$1/$2")
-    [ "$(cd "$parent" && pwd -P)" = "$parent" ] && [ ! -L "$1/$2" ] &&
-        { [ ! -e "$1/$2" ] || [ -f "$1/$2" ]; }
+    cur=$(dirname "$1/$2")
+    while [ ! -e "$cur" ] && [ "$cur" != "$1" ] && [ "$cur" != "/" ]; do
+        cur=$(dirname "$cur")
+    done
+    [ -d "$cur" ] && [ ! -L "$cur" ] && [ "$(cd "$cur" && pwd -P)" = "$cur" ] || return 1
+    case "$cur" in "$1"|"$1"/*) ;; *) return 1;; esac
+    [ ! -L "$1/$2" ] && { [ ! -e "$1/$2" ] || [ -f "$1/$2" ]; }
 }
 save() {
     if [ "$1" = install ]; then dir=$base; else dir=$run; fi
@@ -85,6 +89,7 @@ save() {
     echo "$1 $2" >> "$work/plan"
 }
 put() {
+    mkdir -p "$(dirname "$2")" || return 1
     tmp=$(mktemp "$2.tl.XXXXXX") || return 1
     cp -p "$1" "$tmp" && mv -f "$tmp" "$2" || { rm -f "$tmp"; return 1; }
 }
@@ -113,7 +118,7 @@ finish() {
         restore || echo '恢复未完成，请保留备份并运行 --recover-offline' >&2
         rc=1
     fi
-    if [ "$rc" -eq 0 ]; then rm -f "$session/services" "$session/old.sha" "$session/new.sha"; rmdir "$session" 2>/dev/null || :; fi
+    if [ "$rc" -eq 0 ]; then rm -rf "$session/prior"; rm -f "$session/services" "$session/old.sha" "$session/new.sha"; rmdir "$session" 2>/dev/null || :; fi
     rm -f "$lock/pid"
     rmdir "$lock" || :
     exit "$rc"
@@ -137,6 +142,7 @@ if [ "$mode" = --recover-offline ] && [ -f "$work/pending" ] && [ -f "$lock/pid"
     case "$owner" in ''|*[!0-9]*) die '锁记录无效';; esac
     [ ! -d "/proc/$owner" ] || die '升级仍在运行'
     mv "$lock" "$run/offline-stale.$$"
+    rm -rf "$run/offline-stale.$$"
 fi
 mkdir "$lock" || die '已有升级任务'
 switching=no

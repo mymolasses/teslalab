@@ -8,7 +8,9 @@ def make_release(folder,build):
            'cockpit-supervisor.sh':'PACKAGE_SWITCH_CONTRACT=1\n','package-upgrade.mjs':build,
            'package-transaction.mjs':'shared','scripts/patch.sh':build,'fc_payload.json':'default',
            'scripts/xpin_register.sh':'unchanged'}
-    if build=='bbbbbbbbbb':files['admin-upgrade.sh']='new'
+    if build=='bbbbbbbbbb':
+        files['admin-upgrade.sh']='new'
+        files['scripts/sub/extra.sh']='echo ok\n'
     for name,value in files.items():
         file=folder/name
         file.parent.mkdir(parents=True,exist_ok=True)
@@ -68,11 +70,18 @@ sleep() { :; }''')
     if scenario=='modified':(base/'index.html').write_text('local change')
     if scenario=='damaged':(src/'index.html').write_text('bad')
     if scenario=='busy':(run/'package-upgrade.lock').mkdir()
+    if scenario=='success':
+        (home/'.teslalab-offline').mkdir(exist_ok=True)
+        (home/'.teslalab-offline'/'stale').write_text('old')
     result=call(scenario,'--offline-upgrade')
     if scenario=='interrupt':
         assert result.returncode==-9,result
         result=call('recovery','--recover-offline')
+        assert not list(run.glob('offline-stale.*')),list(run.glob('offline-stale.*'))
     assert (result.returncode==0)==(scenario in ('success','compact','interrupt')),result
+    if scenario=='success':
+        assert not list(home.glob('tl-maintenance.*')),list(home.glob('tl-maintenance.*'))
+        assert (base/'scripts/sub/extra.sh').read_text()=='echo ok\n'
     if scenario=='failure':assert '已回退' in result.stdout,result
     if scenario=='modified':assert (base/'index.html').read_text()=='local change'
     expected=new if scenario in ('success','compact') else old
