@@ -131,7 +131,7 @@ hostname = owner-api.vn.cloud.tesla.cn
 | [![分栏版日间 FSD 与 APE 摘要](./docs/screenshots/split-day.png)](./docs/screenshots/split-day.png) | [![分栏版夜间 FSD 与 APE 摘要](./docs/screenshots/split-night.png)](./docs/screenshots/split-night.png) |
 | **分栏版 · FSD 与 APE 摘要** | **分栏版 · FSD 与 APE 摘要** |
 
-[FSD 与 APE 详情](#ape) · [Apple Music 设置](#apple-music-settings) · [Spotify 首页](#spotify-home) · [左下角播放器音质标志](#audio-badges)
+[FSD 与 APE 详情](#ape) · [Apple Music 设置](#apple-music-settings) · [Apple Music 与 Spotify 顶栏](#spotify-home) · [左下角播放器音质标志](#audio-badges)
 
 ### 离线升级与恢复
 
@@ -243,13 +243,24 @@ hostname = owner-api.vn.cloud.tesla.cn
 
 <a name="spotify-home"></a>
 
-### Spotify 首页与快捷入口
+### Apple Music 与 Spotify 顶栏
 
-在 Spotify 首页顶部，「我的收藏」右侧依次是 **歌词、下载、设置**。点击下方实车截图可查看原图。
+TeslaLab 在两个应用的**原生导航标题后面**依次追加 **歌词、下载、设置** 三个按钮，保留原有栏目的顺序。以下是车机夜间模式下的实车截图。
 
-| Spotify 首页 · 夜间模式 | 右上角快捷入口 |
-| :---: | :---: |
-| [![车机 Spotify 首页，顶部显示歌词、下载和设置](./docs/screenshots/spotify-home.png)](./docs/screenshots/spotify-home.png) | [![Spotify 右上角的歌词、下载、设置按钮](./docs/screenshots/spotify-controls.png)](./docs/screenshots/spotify-controls.png) |
+**Apple Music** · 原生栏目为「主页、最新、广播、库」，三个按钮紧接在「库」后面。
+
+[![Apple Music 顶栏，主页、最新、广播、库之后依次是歌词、下载、设置](./docs/screenshots/apple-home-nav.png)](./docs/screenshots/apple-home-nav.png)
+
+**Spotify** · 原生栏目为「主页、浏览、我的收藏」，三个按钮紧接在「我的收藏」后面。
+
+[![Spotify 顶栏，主页、浏览、我的收藏之后依次是歌词、下载、设置](./docs/screenshots/spotify-home-nav.png)](./docs/screenshots/spotify-home-nav.png)
+
+<details>
+<summary>展开查看 Spotify 首页实车截图</summary>
+
+[![Spotify 首页与顶部导航](./docs/screenshots/spotify-home.png)](./docs/screenshots/spotify-home.png)
+
+</details>
 
 <a name="audio-badges"></a>
 
@@ -257,11 +268,11 @@ hostname = owner-api.vn.cloud.tesla.cn
 
 播放 Apple Music 或 Spotify 时，查看车机**左下角原生播放器**的音质标志，就能判断当前使用的音源。切换到蓝牙、CarPlay 等其他音源后，标志会隐藏。
 
-下方是夜间模式下的实车截图。看歌名前的标志，黄色 **FLAC** 表示正在播放无损音轨，绿色 **OGG** 表示正在播放 Spotify 原生音源。
+实车夜间模式下，歌名前的红色 **AAC** 和绿色 **OGG** 分别表示 Apple Music 和 Spotify 原生音源。切换到 FLAC 无损音轨后，标志变为黄色 **FLAC**。
 
-| Apple Music · FLAC | Spotify · OGG |
-| :---: | :---: |
-| [![Apple Music 原生播放器，歌名前显示黄色 FLAC 标志](./docs/screenshots/apple-player-flac.png)](./docs/screenshots/apple-player-flac.png) | [![Spotify 原生播放器，歌名前显示绿色 OGG 标志](./docs/screenshots/spotify-player-ogg.png)](./docs/screenshots/spotify-player-ogg.png) |
+| Apple Music · AAC | Spotify · OGG | Apple Music · FLAC |
+| :---: | :---: | :---: |
+| [![Apple Music 原生播放器，歌名前显示红色 AAC 标志](./docs/screenshots/apple-player-aac.png)](./docs/screenshots/apple-player-aac.png) | [![Spotify 原生播放器，歌名前显示绿色 OGG 标志](./docs/screenshots/spotify-player-ogg.png)](./docs/screenshots/spotify-player-ogg.png) | [![Apple Music 原生播放器，歌名前显示黄色 FLAC 标志](./docs/screenshots/apple-player-flac.png)](./docs/screenshots/apple-player-flac.png) |
 
 以下是播放器在日间和夜间使用的音质标志。
 
