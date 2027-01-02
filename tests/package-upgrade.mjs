@@ -5,9 +5,8 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createServer, createConnection } from 'node:net';
 import { once } from 'node:events';
-import { gzipSync } from 'node:zlib';
 import { switchPackage } from '../deploy/package-transaction.mjs';
-import { unpackPackage, preserveLocalFiles } from '../deploy/package-upgrade.mjs';
+import { runPackageUpgrade, preserveLocalFiles } from '../deploy/package-upgrade.mjs';
 
 const root = await fs.mkdtemp(path.join(os.tmpdir(), 'teslalab-package-test-'));
 const links = [];
@@ -105,47 +104,17 @@ try {
     }
   }
 
-  const header = Buffer.alloc(512);
-  header.write('deploy/../../outside', 0);
-  header.write('0000644', 100);
-  header.write('00000000000', 124);
-  header[156] = 48;
-  await assert.rejects(unpackPackage(gzipSync(Buffer.concat([header, Buffer.alloc(1024)])), root, '3.6.3'),
-    /不支持的压缩包条目/);
-  console.log('PASS package success, mid-switch failure, health rollback, parking gate, remote process preservation and archive path rejection');
+  console.log('PASS package success, mid-switch failure, health rollback, parking gate, remote process preservation and missing local package rejection');
 } finally {
   for (const process of remote) process.kill();
   for (const {server, client} of links) { client.destroy(); server.close(); }
   await fs.rm(root, { recursive: true, force: true });
 }
 
-// The upgrade control is separate from existing CORS-enabled API routes.
-const source = await fs.readFile(new URL('../deploy/root-cockpit.mjs', import.meta.url), 'utf8');
-const first = source.indexOf("  if (p === '/api/package-upgrade') {");
-const last = source.indexOf("  if (p === '/api/status')", first);
-const { runInNewContext } = await import('node:vm');
-const accepted = [];
-const route = runInNewContext(
-  '(req, res) => {const p = "/api/package-upgrade";' + source.slice(first, last) + '}',
-  {
-    PORT: 18888, packageNonce: 'valid', process: {execPath: 'fixture-node'},
-    fs: { existsSync: () => true, mkdirSync: () => {}, writeFileSync: () => {} },
-    spawn: (...args) => { accepted.push(args); return {once() {}, unref() {}}; },
-  },
-);
-function post({ host = '127.0.0.1:18888', origin = 'http://127.0.0.1:18888', address = '127.0.0.1', nonce = 'valid' } = {}) {
-  let status;
-  const request = { method: 'POST', socket: {remoteAddress: address},
-    headers: {host, origin, 'x-teslalab-upgrade': nonce} };
-  route(request, {writeHead(code) { status = code; }, end() {}});
-  return status;
+await assert.rejects(runPackageUpgrade(),/缺少本地安装包目录/);
+for (const filename of ['index.html','root-cockpit.mjs','package-upgrade.mjs']) {
+  const source=await fs.readFile(new URL('../deploy/'+filename,import.meta.url),'utf8');
+  assert(!/packageUpgradeButton|upgradeTeslaLab|packageUpgradePoll|api\/package-upgrade|X-TeslaLab-Upgrade/.test(source),filename);
+  if(filename==='package-upgrade.mjs')assert(!/api\.github\.com|--apply|node:https/.test(source));
 }
-assert.equal(post({origin: 'https://example.invalid'}), 403);
-assert.equal(post({address: '192.0.2.1'}), 403);
-assert.equal(post({host: 'example.invalid'}), 403);
-assert.equal(post({nonce: 'invalid'}), 403);
-assert.equal(accepted.length, 0);
-assert.equal(post(), 202);
-assert.equal(accepted.length, 1);
-assert.equal(accepted[0][1].join(' '), '/run/cockpit/package-upgrade.mjs --apply');
-console.log('PASS update endpoint rejects remote, cross-origin and invalid-token requests');
+console.log('PASS offline-only package upgrades');

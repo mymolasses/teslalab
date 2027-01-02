@@ -2,9 +2,18 @@
 
 TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用、查看车辆配置和排查连接问题。
 
-**[下载 v3.6.3](https://github.com/mymolasses/teslalab/releases/tag/v3.6.3)** · [项目须知](#项目须知) · [AI 辅助安装](#ai-辅助安装与适配提示词一键复制发给你的-ai) · [功能概况](#功能概况) · [界面预览](#界面预览) · [FSD 降级处理](#fsd) · [无线网络排查](#无线网络排查) · [功能清单](#功能清单) · [构建与发布](#构建与发布) · [更新日志](./CHANGELOG.md) · [友情链接](#友情链接与致谢)
+**[下载最新正式版](https://github.com/mymolasses/teslalab/releases/latest)** · [项目须知](#项目须知) · [AI 辅助安装](#ai-辅助安装与适配提示词一键复制发给你的-ai) · [功能概况](#功能概况) · [界面预览](#界面预览) · [FSD 降级处理](#fsd) · [无线网络排查](#无线网络排查) · [功能清单](#功能清单) · [构建与发布](#构建与发布) · [更新日志](./CHANGELOG.md) · [友情链接](#友情链接与致谢)
+
+> [!WARNING]
+> **与其他车机项目混用前，请先确认功能是否重叠。** 多个项目同时修改 APE 同步、FSD 配置或网络代理，可能相互覆盖，导致开关反复变化、页面状态不一致或升级后功能异常。
+>
+> **TeslaLab 不推荐、不鼓励在未购买 FSD 或 EAP 的车辆上通过第三方工具解锁 EAP，也不为此类方案提供兼容性保证。** 请通过 Tesla 官方渠道确认车辆当前权益。
+>
+> 如果已安装其他项目，请先备份配置，记录各项目版本、启用项和异常发生时间。可自行请 AI 对照脱敏日志和配置差异，查明哪些项目在写入同一设置。请勿上传密钥、令牌或车辆识别码，也不要让 AI 在行驶中修改车机。
 
 ## 近期更新
+
+- **v3.6.4** 首页新增「FSD 与 APE」常用卡片，详情页并排展示 APE 等级和 FSD 下发状态。同步修正导航选项的目标值，提示拦截配置与 3.6.1 默认值的差异。[更新说明](./CHANGELOG.md#364)
 
 - **v3.6.3** 合入事务升级与中断恢复加固、XPin 多工具共存、独立 Tailscale/SSH 模板，并补充 300 车机 `.so` / `LD_PRELOAD` 适配文档。[完整发布说明](https://github.com/mymolasses/teslalab/releases/tag/v3.6.3)
 - **v3.6.2** 优化 XPin 多工具共存，安装主流程与 Gemini 启动不再自动修改 XPin，并保留车机已有的 `/home/tesla/xpin_register.sh`（在线升级不覆盖也不删除旧版）。[完整发布说明](https://github.com/mymolasses/teslalab/releases/tag/v3.6.2)
@@ -61,7 +70,7 @@ TeslaLab 是一款特斯拉车载控制台，在同一页面管理车载应用�
 4. 【输出对照表并分步验收】
    - 从正式 Release 选择轻量版或完整版并校验 PACKAGES.sha256（Tailscale 独立包仅用于补装）。
    - 先按「可直接复用 / 需要重新适配偏移 / 建议跳过 / 存在风险」输出完整对照表（含依据、预期变更、受影响服务与回退方案），经我确认后再逐项执行。
-   - 升级已有运行中的旧版且符合条件时，先解压到独立目录，运行 sh deploy/install-cockpit.sh --bootstrap-upgrade；若进程中断或断电，使用同一解压目录的 sh deploy/install-cockpit.sh --recover-upgrade 恢复。
+   - 升级前阅读目标包对应的 docs/UPGRADE_RECOVERY_CN.md。先解压到独立目录。使用支持 --offline-upgrade 的新版安装包按文档离线升级。不能向旧脚本传入新参数。不同入口的事务分别恢复，禁止混用。
    - 写入后核对前后端版本/构建号、配置回读、原有 SSH/Tailscale 连接及原生功能；健康检查失败时先查回退结果并停止后续操作。
 ```
 
@@ -123,19 +132,19 @@ hostname = owner-api.vn.cloud.tesla.cn
 
 [查看 FSD 与 APE 详情截图](#ape)
 
+### 离线升级与恢复
+
+**从 3.6.4 起，车机控制台不再提供在线整包升级。** 请先备份配置并核对安装包校验值，停稳挂入 P 挡后按[离线升级与恢复指南](./docs/UPGRADE_RECOVERY_CN.md)操作。请勿将新包覆盖解压到运行目录，或向旧版脚本传入新版参数。
+
 ### 如何选包
 
-| 使用场景 | 下载 | 包含内容 |
+请在 [最新正式版的 Assets](https://github.com/mymolasses/teslalab/releases/latest) 中选择对应文件，主程序二选一。下载后用同一版本的 `PACKAGES.sha256` 核对文件。
+
+| 使用场景 | 文件名前缀 | 包含内容 |
 | --- | --- | --- |
-| 日常升级或已安装 Tailscale | [轻量版 · 约 11 MB](https://github.com/mymolasses/teslalab/releases/download/v3.6.3/root-cockpit-deploy-3.6.3.tar.gz) | 主程序和管理脚本，支持按需下载组件 |
-| 离线安装并使用 Tailscale | [完整版 · 约 50 MB](https://github.com/mymolasses/teslalab/releases/download/v3.6.3/root-cockpit-full-3.6.3.tar.gz) | 轻量版全部内容及两个 Tailscale 程序 |
-| 已装 3.6.3 轻量版，想离线补装 | [Tailscale 独立包 · 约 39 MB](https://github.com/mymolasses/teslalab/releases/download/v3.6.3/root-cockpit-tailscale-kit-3.6.3.tar.gz) | 仅用于补装，不能单独安装 TeslaLab |
-
-主程序二选一。下载后请核对 [SHA256 清单](https://github.com/mymolasses/teslalab/releases/download/v3.6.3/PACKAGES.sha256)。[离线补装步骤](#离线补装-tailscale)
-
-<a name="fsd"></a><a name="fsd-"></a>
-
-<a id="fsd-配置下发与降级排查"></a>
+| 日常升级或已安装 Tailscale | `root-cockpit-deploy-` · 约 11 MB | 轻量版，包含主程序和管理脚本 |
+| 离线安装并使用 Tailscale | `root-cockpit-full-` · 约 50 MB | 完整版，另含两个 Tailscale 程序 |
+| 已装轻量版，想离线补装 | `root-cockpit-tailscale-kit-` · 约 39 MB | 仅用于[同版本离线补装](#离线补装-tailscale)，不能单独安装 TeslaLab |
 
 ## FSD 配置下发、降级排查、屏蔽和拦截
 
@@ -146,6 +155,10 @@ hostname = owner-api.vn.cloud.tesla.cn
 
 > [!CAUTION]
 > **必须通过 Tesla 官方渠道购买 FSD，并确认当前车辆的 FSD 权益有效。** TeslaLab 不出售、不赠送 FSD，也不提供未购买 FSD 时开通或使用 FSD 的方法。**本地配置下发和屏蔽同步都不能替代官方授权。**
+
+**多项目共存时，请先排除配置冲突。** 如果其他工具也在管理智驾配置，单凭一次回读无法判断哪一个项目最后写入。建议让 AI 先做只读排查，按时间对照各项目日志，确认每项设置由谁管理后再调整。以下说明仅适用于已购买 FSD 且权益有效的车辆。
+
+**如何看懂 FSD 下发状态？** 首页和详情页根据 FSD 开关、界面开关、区域配置和国家代码这 4 项当前值判断。4 项均符合目标显示「已下发」，1 至 3 项符合显示「部分下发」，0 项符合显示「未下发」。有任何一项无法读取时显示「待核实」。这只反映当前配置，无法证明历史下发是否成功或官方权益是否有效。
 
 ### 第一步　查看 APE 生效等级
 
@@ -292,7 +305,7 @@ Wi-Fi 149 (5745 MHz) · 热点 149 · 同信道
 - **2.3 屏蔽 FSD / APE 同步开关**（`/api/fsd/ape/sync`）
   - 一键停止/恢复 `service-shell` 与 `odin-engine` 服务（`sv stop/start`），实时展示徽章（`同步运行中` / `部分屏蔽` / `同步已屏蔽`）与两个服务的各自运行状态。状态未知时禁用操作，待刷新确认。
 - **2.4 FSD / Feature 批量配置管理**（`apply_feature_norestart.sh`）
-  - 置顶核心 DataValue 实时状态与全部 85 项下发选项浏览、免重启 DB+DV 一键应用、DB 备份还原。
+  - 置顶核心 DataValue 实时状态与全部 88 项下发选项浏览、免重启 DB+DV 一键应用、DB 备份还原。
 
 ### 3. 召唤与地区解锁补丁（`patch_region_unlock.sh` · `14/14`）
 - **3.1 智能召唤距离与范围解锁**
@@ -414,10 +427,10 @@ TeslaLab 复用车机原生 Grok 的入口与界面。可在该界面使用以�
 
 ## 离线补装 Tailscale
 
-离线补装时，将独立包放到有足够剩余空间的持久存储，并使用 3.6.0 已安装的管理脚本。不要把组件包直接解压覆盖主程序的发布清单。
+离线补装时，将独立包放到有足够剩余空间的持久存储，并使用主程序已安装的管理脚本。以下以 3.6.4 为例，请按实际版本替换文件名。不要把组件包直接解压覆盖主程序的发布清单。
 
 ```sh
-sh /home/tesla/tailscale-kit/bin/install-kit.sh --offline /home/tesla/root-cockpit-tailscale-kit-3.6.3.tar.gz
+sh /home/tesla/tailscale-kit/bin/install-kit.sh --offline /home/tesla/root-cockpit-tailscale-kit-3.6.4.tar.gz
 ```
 
 补装会启动服务。首次登录需授权，SSH 仅在已配置公钥时启动。状态、密钥和已有配置保留。网络下载源继续复用固定版本 1.106.6，在线与离线使用同一份程序哈希清单。

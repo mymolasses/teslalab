@@ -8,6 +8,11 @@ RUN_DIR="/run/cockpit"
 MERGED_DIR="${RUN_DIR}/webapps-merged"
 WEBAPPS_TARGET="/usr/tesla/UI/assets/web-apps"
 PORT="18888"
+case "${1:-}" in
+    --offline-upgrade|--recover-offline) exec sh "$SCRIPT_DIR/admin-upgrade.sh" "$1";;
+    --bootstrap-upgrade|--recover-upgrade|--no-restart|'') ;;
+    *) echo "未知安装参数，已停止" >&2; exit 2;;
+esac
 if [ "${1:-}" = "--recover-upgrade" ]; then
     NODE_BIN=/opt/tesla-wmpf/bin/node
     [ -x "$NODE_BIN" ] || NODE_BIN=$(command -v node)

@@ -1,12 +1,8 @@
-// Uses actual release archives while simulating GitHub, gear state and Linux supervision.
+// Uses actual release archives while simulating gear state and Linux supervision.
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import fsSync from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import crypto from 'node:crypto';
-import vm from 'node:vm';
-import { createServer as httpServer } from 'node:http';
 import { createServer, createConnection } from 'node:net';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -20,7 +16,6 @@ assert(inputs.every(Boolean) && !extra.length && ['failure','success'].includes(
   'usage: node tests/package-upgrade-e2e.mjs LEGACY BOOTSTRAP TARGET [failure|success]');
 const root = await fs.mkdtemp(path.join(os.tmpdir(), 'teslalab-upgrade-e2e-'));
 const links = [];
-let service;
 try {
   for (const [index, label] of ['legacy', 'bootstrap', 'target'].entries()) {
     const dir = path.join(root, label);
@@ -33,8 +28,8 @@ try {
   const readManifest = directory => fs.readFile(path.join(directory, 'release.json'), 'utf8').then(JSON.parse);
   const [old, initial, next] = await Promise.all([legacy, bootstrap, target].map(readManifest));
   assert(['3.5.2','3.6.2'].includes(old.version),old.version);
-  assert(['3.6.2','3.6.2-rc1','3.6.3-rc1','3.6.3-rc2'].includes(initial.version),initial.version);
-  assert.equal(next.version, '3.6.3');
+  assert(['3.6.2','3.6.2-rc1','3.6.3-rc1','3.6.3-rc2','3.6.3','3.6.3-fix','3.6.4'].includes(initial.version),initial.version);
+  assert(/^3[.]6[.][0-9]+$/.test(next.version) && next.version !== initial.version, next.version);
   const actualWorker = await import(pathToFileURL(path.join(bootstrap, 'package-upgrade.mjs')).href);
   const base = path.join(root, 'root-cockpit');
   const work = path.join(root, 'work');
@@ -44,7 +39,7 @@ try {
   await fs.cp(legacy, base, {recursive:true,preserveTimestamps:true});
   await fs.mkdir(path.join(run, 'scripts'), {recursive:true});
   await fs.copyFile(path.join(base,'root-cockpit.mjs'), path.join(run,'root-cockpit.mjs'));
-  const legacyMigrations = initial.version === '3.6.3-rc2' ? [
+  const legacyMigrations = ['3.6.3-rc2','3.6.3','3.6.3-fix','3.6.4'].includes(initial.version) ? [
     ['scripts/xpin_register.sh', path.join(run, 'scripts/xpin_register.sh')],
     ['tailscale-kit/bin/stage-bins.sh', path.join(root, 'tailscale-kit/bin/stage-bins.sh')],
     ['tailscale-kit/bin/start-tailscaled.sh', path.join(root, 'tailscale-kit/bin/start-tailscaled.sh')],
@@ -99,15 +94,13 @@ try {
   let active = old.build;
   let activatedTarget = false;
   const logs = [];
-  const targetArchive = await fs.readFile(inputs[2]);
-  const targetDigest = crypto.createHash('sha256').update(targetArchive).digest('hex');
-  let worker;
   const scoped = {base,run,consolePid:async()=>810,reloadConsole:async()=>{
     active = (await readManifest(base)).build;
     logs.push('reload:'+active);
     if (active===next.build) activatedTarget=true;
     await checkLinks('reload:'+active);
   }};
+  const hasContract=(await fs.readFile(path.join(legacy,'cockpit-supervisor.sh'),'utf8')).includes('PACKAGE_SWITCH_CONTRACT=1');
   const platform = {
     base,run,work,statusPath,job,
     available:async()=>1024*1024,
@@ -116,21 +109,12 @@ try {
     consolePid:scoped.consolePid,
     transportIdentities:async()=>links.map(item=>item.originalPort),
     verifyTransports:async ids=>assert.deepEqual(ids,links.map(item=>item.client.localPort)),
-    download:async url=>{
-      if (url.endsWith('/releases/latest')) return Buffer.from(JSON.stringify({
-        tag_name:'v'+next.version,draft:false,prerelease:false,
-        assets:[{name:'root-cockpit-deploy-'+next.version+'.tar.gz',state:'uploaded',
-          size:targetArchive.length,digest:'sha256:'+targetDigest}],
-      }));
-      assert.match(url,/releases\/download\/v3\.6\.3\//);
-      return targetArchive;
-    },
     activatePackage:(names,_platform,updates)=>actualWorker.activatePackage(names,scoped,updates),
     recover:()=>scoped.reloadConsole(),
     healthy:async(build,legacyHealth=false)=>{
       logs.push('health:'+build);
       assert.equal(active,build);
-      if (build===old.build) assert(legacyHealth,'bootstrap must probe legacy health');
+      if (build===old.build) assert.equal(legacyHealth,!hasContract,'bootstrap must use the installed health contract');
       if (scenario==='failure' && build===next.build) throw Error('模拟注入：新版控制台健康检查失败');
     },
   };
@@ -167,51 +151,14 @@ try {
     assert.deepEqual(await fs.readFile(destination), await fs.readFile(path.join(bootstrap, file)), file);
   }
 
-  // Execute the bundled UI callback and HTTP handler, with actual local HTTP requests.
-  const backend=await fs.readFile(path.join(run,'root-cockpit.mjs'),'utf8');
-  const ui=await fs.readFile(path.join(base,'index.html'),'utf8');
-  const apiStart=backend.indexOf("  if (p === '/api/package-upgrade') {");
-  const apiEnd=backend.indexOf("  if (p === '/api/status')",apiStart);
-  const scope={
-    fs:fsSync,process,packageNonce:'fixture-nonce',
-    spawn:(_binary,args)=>{
-      assert.match(args[0],/package-upgrade[.]mjs$/);
-      assert.deepEqual([...args.slice(1)],['--apply']);
-      worker=actualWorker.runPackageUpgrade(platform);
-      return {once(){},unref(){}};
-    },
-  };
-  service=httpServer((req,res)=>route(req,res));
-  service.listen(0,'127.0.0.1');
-  await once(service,'listening');
-  scope.PORT=service.address().port;
-  const origin='http://127.0.0.1:'+scope.PORT;
-  const route=vm.runInNewContext('(req,res)=>{const p=new URL(req.url,"http://127.0.0.1").pathname;'+
-    backend.slice(apiStart,apiEnd).replace("const run = '/run/cockpit';",'const run = '+JSON.stringify(run)+';')+'}',
-    {...scope,URL});
-  const uiStart=ui.indexOf('async function packageUpgradeStatus()');
-  const uiEnd=ui.indexOf("if (location.hostname === '127.0.0.1')",uiStart);
-  const button={disabled:false,textContent:'升级'};
-  const alerts=[];
-  const queued=[];
-  let uiReloads=0;
-  const click=vm.runInNewContext('let packageUpgradePoll;'+ui.slice(uiStart,uiEnd)+';upgradeTeslaLab',{
-    fetch:(url,options={})=>fetch(origin+url,{...options,headers:{...options.headers,...(options.method==='POST'?{Origin:origin}:{})}}),
-    document:{getElementById:()=>button},askTesla:async()=>true,clearTimeout:()=>{},
-    setTimeout:callback=>queued.push(callback),toast:async text=>alerts.push(text),
-    sessionStorage:{getItem:()=>null,setItem:()=>{}},location:{reload:()=>uiReloads++},
-  });
-  await click();
-  assert(worker,'click did not schedule upgrade');
-  await worker;
+  await fs.mkdir(job);
+  const targetWorker = await import(pathToFileURL(path.join(target,'package-upgrade.mjs')).href);
+  await targetWorker.runPackageUpgrade(platform,{bootstrap:target});
   assert(activatedTarget,'candidate never reached activation');
   const status=JSON.parse(await fs.readFile(statusPath,'utf8'));
   const expectedPhase = scenario==='failure'?'rolled_back':'succeeded';
   assert.equal(status.phase,expectedPhase,status.detail);
-  await queued.at(-1)?.();
   const upgraded = scenario==='failure'?initial:next;
-  assert(alerts.some(item=>item.includes(scenario==='failure'?'已恢复原版本':'升级完成')),alerts.join('\n'));
-  assert.equal(uiReloads,scenario==='success'?1:0);
   assert.equal((await readManifest(base)).build,upgraded.build);
   assert.equal(active,upgraded.build);
   const activeConsole = await fs.readFile(path.join(run,'root-cockpit.mjs'),'utf8');
@@ -238,12 +185,10 @@ try {
     manualRollback={version:initial.version,build:active,preservedPostUpgradeSettings:true,retainedVersion:next.version};
   }
   console.log(JSON.stringify({baseline:old.version,bootstrap:initial.version,targetFixture:next.version,
-    result:status.phase,reason:status.detail,activeAfterClick:{version:upgraded.version,build:upgraded.build},
+    result:status.phase,reason:status.detail,activeAfterInstall:{version:upgraded.version,build:upgraded.build},
     manualRollback,controls:logs,verifiedFiles:settings.size,
     tcpConnections:links.map(item=>({label:item.label,reconnects:item.accepts()-1}))},null,2));
 } finally {
-  service?.closeAllConnections();
-  service?.close();
   for (const {client,server} of links) {client.destroy();server.close();}
   await fs.rm(root,{recursive:true,force:true});
 }

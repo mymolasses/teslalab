@@ -7,7 +7,7 @@
   "use strict";
   if (window.__AM_LOSSLESS_UI_LOADED__) return;
   window.__AM_LOSSLESS_UI_LOADED__ = true;
-  window.__TESLALAB_MEDIA_VERSION__ = "tl-3.6.3";
+  window.__TESLALAB_MEDIA_VERSION__ = "tl-3.6.4";
 
   // 修复国行车机 Spotify API 请求携带 country=CN 导致首页 /views/personalized-recommendations 报 400
   (function patchSpotifyCountry() {
@@ -1141,7 +1141,7 @@
     if (!wasmPlayerPromise) {
       wasmPlayerPromise = new Promise(function (resolve, reject) {
         var sc = document.createElement("script");
-        sc.src = "/_am_wasm/am-wasm-player.js?v=tl-3.6.3";
+        sc.src = "/_am_wasm/am-wasm-player.js?v=tl-3.6.4";
         sc.onload = function () {
           if (window.AmWasmPlayer) resolve(window.AmWasmPlayer);
           else reject(new Error("AmWasmPlayer 未加载"));
@@ -3264,15 +3264,11 @@
               enqueueDownloadTrack(track);
             }
           }
-          if (useCrossfade && prevDeck && prevDeck !== deck && !prevDeck.paused) {
-            runCrossfade(prevDeck, deck, targetKey, (s.autoMixDurationSec || 6) * 1000);
-          } else {
-            if (prevDeck && prevDeck !== deck) {
-              try { prevDeck.pause(); } catch (_e) {}
-            }
-            deck.volume = 1;
-            state.activeDeck = targetKey;
+          if (prevDeck && prevDeck !== deck) {
+            try { prevDeck.pause(); } catch (_e) {}
           }
+          deck.volume = 1;
+          state.activeDeck = targetKey;
           updateBadge();
           if (state.panelOpen) renderPanel();
           return srcTag;
@@ -3320,15 +3316,11 @@
               try {
                 console.log("[AM_LOSSLESS] PLAY source=" + srcTag + " title=" + (track.title || "") + " artist=" + (track.artist || "") + " url=" + c.url);
               } catch (_e) {}
-              if (useCrossfade && prevDeck && prevDeck !== deck && !prevDeck.paused) {
-                runCrossfade(prevDeck, deck, targetKey, (s.autoMixDurationSec || 6) * 1000);
-              } else {
-                if (prevDeck && prevDeck !== deck) {
-                  try { prevDeck.pause(); } catch (_e) {}
-                }
-                deck.volume = 1;
-                state.activeDeck = targetKey;
+              if (prevDeck && prevDeck !== deck) {
+                try { prevDeck.pause(); } catch (_e) {}
               }
+              deck.volume = 1;
+              state.activeDeck = targetKey;
               updateBadge();
               if (state.panelOpen) renderPanel();
               return srcTag;
@@ -3439,7 +3431,7 @@
     guardedStop.__tlGuard = true;
     try {
       mk.stop = guardedStop;
-      if (mk.stop === guardedStop) console.info("[AM_LOSSLESS] QUEUE_STOP_GUARD tl-3.6.3");
+      if (mk.stop === guardedStop) console.info("[AM_LOSSLESS] QUEUE_STOP_GUARD tl-3.6.4");
     } catch (e) { console.warn("[AM_LOSSLESS] QUEUE_STOP_GUARD unavailable"); }
   }
 
@@ -4757,6 +4749,26 @@
     document.addEventListener("visibilitychange",function(){syncPlayingOwner();pushBadgeToFirmware(true);});
   }
 
+  function updateCardWidthPreviewUI(v) {
+    var clamped = Math.max(70, Math.min(117, Math.round(Number(v) || 80)));
+    cardWidthValue = clamped;
+    var page = document.getElementById("am-settings-page");
+    if (!page) return;
+    var cwRange = page.querySelector("#f-card-width");
+    if (cwRange) cwRange.value = String(clamped);
+    var valEl = page.querySelector("#f-card-width-val");
+    if (valEl) valEl.textContent = clamped + "px";
+    var gainEl = page.querySelector("#f-cw-gain");
+    var saved = (117 - clamped) * 3;
+    if (gainEl) gainEl.textContent = saved > 0 ? ("比原厂多 +" + saved + "px") : "原厂宽度";
+    page.querySelectorAll("[data-cp-btn]").forEach(function (b) {
+      b.style.width = clamped + "px";
+    });
+    page.querySelectorAll("[data-cw-preset]").forEach(function (b) {
+      b.classList.toggle("preset-on", Number(b.getAttribute("data-cw-preset")) === clamped);
+    });
+  }
+
   function openPanel(section) {
     var hadLyrics = !!state.lyricsOpen;
     state.panelOpen = true;
@@ -5318,23 +5330,6 @@
       toast("悬浮面板位置已重置到左下角");
     });
     var cwRange = page.querySelector("#f-card-width");
-    function updateCardWidthPreviewUI(v) {
-      var clamped = Math.max(70, Math.min(117, Math.round(Number(v) || 80)));
-      cardWidthValue = clamped;
-      if (cwRange) cwRange.value = String(clamped);
-      var valEl = page.querySelector("#f-card-width-val");
-      if (valEl) valEl.textContent = clamped + "px";
-      var gainEl = page.querySelector("#f-cw-gain");
-      var saved = (117 - clamped) * 3;
-      if (gainEl) gainEl.textContent = saved > 0 ? ("比原厂多 +" + saved + "px") : "原厂宽度";
-      page.querySelectorAll("[data-cp-btn]").forEach(function (b) {
-        b.style.width = clamped + "px";
-      });
-      page.querySelectorAll("[data-cw-preset]").forEach(function (b) {
-        b.classList.toggle("preset-on", Number(b.getAttribute("data-cw-preset")) === clamped);
-      });
-    }
-    window.updateCardWidthPreviewUI = updateCardWidthPreviewUI;
     if (cwRange) {
       cwRange.addEventListener("input", function () { updateCardWidthPreviewUI(cwRange.value); });
     }

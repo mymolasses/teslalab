@@ -81,15 +81,18 @@ try {
   assert.equal(await fs.readFile(path.join(candidate,fc+'.local.saved-1'),'utf8'),'{"archive":true}');
   assert.equal(await fs.readFile(path.join(candidate,fc+'.local.saved-2'),'utf8'),'{"previous":true}');
   const source=await fs.readFile(new URL('../deploy/root-cockpit.mjs',import.meta.url),'utf8');
-  const snippet=source.slice(source.indexOf('async function reloadFcPayloadFromDisk()'),source.indexOf('function nowCNString()'));
+  const shQDecl=source.match(/^const shQ = [^\n]+;/m);
+  assert.ok(shQDecl,'root-cockpit.mjs must define top-level shQ');
+  const snippet=shQDecl[0]+'\n'+source.slice(source.indexOf('async function reloadFcPayloadFromDisk()'),source.indexOf('function nowCNString()'));
   const ctx={Buffer,path,TESLA_HOME:'/fixture',FC_PAYLOAD_FILE:'/fixture/fc_payload.json',
     FC_PAYLOAD_B64:Buffer.from('{"default":true}').toString('base64'),fcPayloadBuf:null,
-    shQ:s=>s,runSh:async command=>command.includes('.local')?{ok:true,out:active}:{ok:false,out:''},
+    runSh:async command=>command.includes('.local')?{ok:true,out:active}:{ok:false,out:''},
     getDV:async()=>'N/A',buildFcPayloadBuf:()=>{}};
-  await vm.runInNewContext(snippet+'\nreloadFcPayloadFromDisk()',ctx);
+  vm.runInNewContext(snippet,ctx);
+  await vm.runInNewContext('reloadFcPayloadFromDisk()',ctx);
   assert.equal(ctx.fcPayloadBuf.toString(),active);
   ctx.runSh=async()=>({ok:true,out:'{"home":true}'});
-  await vm.runInNewContext(snippet+'\nreloadFcPayloadFromDisk()',ctx);
+  await vm.runInNewContext('reloadFcPayloadFromDisk()',ctx);
   assert.equal(ctx.fcPayloadBuf.toString(),'{"home":true}');
 
   const scripts=path.join(run,'scripts');

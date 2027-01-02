@@ -51,12 +51,17 @@ for launcher in root-cockpit.mjs package-upgrade.mjs package-transaction.mjs; do
         chmod 0644 "${RUN_DIR}/.$launcher.$$" &&
         mv -f "${RUN_DIR}/.$launcher.$$" "${RUN_DIR}/$launcher" || exit 1
 done
+if [ -f "${SCRIPT_DIR}/release.json" ]; then
+    cp "${SCRIPT_DIR}/release.json" "${RUN_DIR}/.release.json.$$" &&
+        chmod 0644 "${RUN_DIR}/.release.json.$$" &&
+        mv -f "${RUN_DIR}/.release.json.$$" "${RUN_DIR}/release.json" || true
+fi
 stage_voice_files || echo "Gemini Proxy staging failed" >&2
 if [ -f "${SCRIPT_DIR}/fc_payload.json" ] && [ ! -f /home/tesla/fc_payload.json ]; then
     cp -f "${SCRIPT_DIR}/fc_payload.json" /home/tesla/fc_payload.json
     chmod 0644 /home/tesla/fc_payload.json
 fi
-for f in apply_feature_norestart.sh cap_run.sh install_teslahook.sh start_allplay.sh start_remote_screen.sh patch_region_unlock.sh patch_dashcam_limit.sh patch_grok_doubao.sh patch_am_native.sh; do
+for f in apply_feature_norestart.sh cap_run.sh install_teslahook.sh start_allplay.sh start_remote_screen.sh patch_region_unlock.sh patch_dashcam_limit.sh patch_grok_doubao.sh patch_am_native.sh patch_sr_enhance.sh toolbox_ops.sh; do
     if [ -f "${SCRIPT_DIR}/scripts/${f}" ]; then
         cp -f "${SCRIPT_DIR}/scripts/${f}" "${RUN_DIR}/scripts/${f}"
         chmod 0755 "${RUN_DIR}/scripts/${f}"

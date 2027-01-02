@@ -509,7 +509,7 @@ button.btn.primary,.switch input:checked+.slider,.bar-fill{background:var(--acce
 .moduleName{font-size:16px;font-weight:550;flex-shrink:0}
 .moduleState{margin-left:auto;min-width:0;font-size:14px;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .live .moduleState{color:var(--green)}
-html:not([data-layout=split]) .launchers section:first-child .groupRows{display:grid;grid-template-columns:1.12fr 1fr 1fr;gap:17px;background:none}
+html:not([data-layout=split]) .launchers section:first-child .groupRows{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:17px;background:none}
 .art,.record{display:none}
 html:not([data-layout=split]) .favorite,.picture{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;gap:12px;align-items:center;justify-items:start;border:0;border-radius:21px;background:linear-gradient(120deg,#dfebff,#c1d9ff);color:#123768;padding:22px;min-height:clamp(164px,22vh,228px)}
 html:not([data-layout=split]) .favorite[data-key=cp],.picture[data-key=cp]{background:linear-gradient(115deg,#dcf5ed,#b4e5d8);color:#104f46}
@@ -704,6 +704,21 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
 .apeGuide details{border-top:1px solid var(--border);margin-top:10px;padding-top:8px}
 .apeGuide summary{cursor:pointer;color:var(--text);font-weight:600;padding:4px 0}
 .apeGuide p{margin:8px 0}
+html:not([data-layout=split]) .favorite[data-key=fsd] .art,.picture[data-key=fsd] .art{opacity:.55;right:-21%}
+[data-layout=split] .launch[data-key=fsd] .moduleState{white-space:pre-line;text-align:right}
+html:not([data-layout=split]) .favorite[data-key=fsd],.picture[data-key=fsd]{background:linear-gradient(120deg,#0649bb,#0976ed);color:#fff}
+html.dark:not([data-layout=split]) .favorite[data-key=fsd],.dark .picture[data-key=fsd]{background:linear-gradient(120deg,#092b70,#0753bb);color:#fff}
+html:not([data-layout=split]) .favorite[data-key=fsd] .moduleState,.picture[data-key=fsd] .pictureState{white-space:pre-line;max-width:100%;font-size:clamp(16px,1.25vw,21px);line-height:1.55}
+.signalPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.signalPair .card{display:flex;flex-direction:column;gap:12px;min-width:0;margin:0}
+.signalPair strong{font-size:clamp(24px,2.3vw,34px);overflow-wrap:anywhere;line-height:1.2}
+.signalPair small{font-size:14px;line-height:1.55;color:var(--muted)}
+.signalPair footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:14px;margin-top:auto}
+.signalPair [data-tone=partial]{color:#995300}.dark .signalPair [data-tone=partial]{color:#ffc46a}
+.signalPair [data-tone=ok]{color:#087751}.signalPair [data-tone=bad]{color:#bc3636}
+.dark .signalPair [data-tone=ok]{color:#59dcaa}.dark .signalPair [data-tone=bad]{color:#ff9292}
+@media(min-width:701px) and (max-width:1260px){html:not([data-layout=split]) .launchers section:first-child .groupRows{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){.signalPair{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -714,10 +729,9 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
         <div class="brand-icon">TL</div>
         <div class="brand-meta">
           <div class="brand-title">TeslaLab</div>
-          <span class="brand-ver" id="appVerTag">v3.6.3</span>
+          <span class="brand-ver" id="appVerTag">v3.6.4</span>
         </div>
       </div>
-      <button class="btn sm" id="packageUpgradeButton" onclick="upgradeTeslaLab()">升级</button>
       <button class="side-toggle-btn" onclick="toggleSidebar()" title="收起侧栏">
         <svg class="nav-ico" style="width:18px;height:18px;" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
@@ -865,7 +879,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
                 <div class="card-title">Apple Music 无损<span class="ver-tag" id="ver-am_native">v1.6.0</span></div>
                 <span class="badge off" id="ov-am-badge"><span class="dot"></span>检测中</span>
               </div>
-              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.6.3 双语逐字歌词</div>
+              <div class="card-desc" id="ov-am-desc">GUI v14 · MediaV2 · tl-3.6.4 双语逐字歌词</div>
             </div>
             <div class="btn-row">
               <button class="btn primary sm" id="amPatchApplyBtn" onclick="applyAmNative(true)">应用补丁</button>
@@ -1218,6 +1232,28 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
 
       <!-- 2. FSD 与总线 -->
       <section class="page" id="page-fsd">
+        <p style="margin:0 0 16px;line-height:1.6">请同时核对 APE 为 <b>self-driving</b> 和 FSD 配置已下发。下发状态按车机当前的 4 项关键配置判断，无法确认历史下发记录。权益与可用性以 Tesla App 和原车提示为准。</p>
+        <div class="signalPair">
+          <div class="card">
+            <div class="card-title">APE 生效等级</div>
+            <strong id="apeSignal">等待读取</strong>
+            <small id="apeSignalNote">主备节点等待读取</small>
+            <footer>
+              <span class="badge off" id="apeSyncBadge" style="margin-right:4px;"><span class="dot"></span>检测中</span>
+              <button class="btn danger sm" disabled id="apeSyncBlockBtn" onclick="toggleApeSyncBlock()">屏蔽 APE 同步</button>
+            </footer>
+          </div>
+          <div class="card">
+            <div class="card-title">FSD 配置下发</div>
+            <strong id="fsdSignal">等待读取</strong>
+            <small id="fsdSignalNote">等待回读关键配置</small>
+            <small id="navDefaults"></small>
+            <footer>
+              <span class="badge off" id="fcSignal">拦截状态未知</span>
+              <button class="btn sm" onclick="switchPage('overview');dashboard.openFc()">FSD 拦截下发 ›</button>
+            </footer>
+          </div>
+        </div>
         <div class="card" style="margin-bottom:16px;">
           <div class="card-head">
             <div>
@@ -1225,8 +1261,6 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
               <div class="card-desc" id="apeMetaDesc" style="margin:6px 0 0;">实时读取主/备 AP 节点（ape:8901 / ape-b:8901）生效等级、永久/覆盖配置、触发时间与到期时间。</div>
             </div>
             <div class="btn-row">
-              <span class="badge off" id="apeSyncBadge" style="margin-right:4px;"><span class="dot"></span>检测中</span>
-              <button class="btn danger sm" disabled id="apeSyncBlockBtn" onclick="toggleApeSyncBlock()">屏蔽 FSD/APE 同步</button>
               <button class="btn sm" id="apeRefreshBtn" onclick="loadApeStatus(true)">刷新状态</button>
               <button class="btn primary sm" id="apeTriggerBtn" onclick="openApeTriggerConfirm()">获取云端配置</button>
             </div>
@@ -1268,7 +1302,7 @@ button.btn,.nav-item,.bento-card {transition:transform .1s}
           <div class="card-head">
             <div class="card-title">本地 FSD / Feature 配置 <span id="fsdPinnedCount" style="font-size:13px;color:var(--muted);font-weight:400;"></span></div>
             <div class="btn-row">
-              <button class="btn sm" id="toggleAllFsdBtn" onclick="toggleAllFsdPanel()">全部下发选项 (85)</button>
+              <button class="btn sm" id="toggleAllFsdBtn" onclick="toggleAllFsdPanel()">全部下发选项</button>
               <button class="btn primary sm" onclick="applyFSD()">应用本地配置</button>
               <button class="btn danger sm" onclick="restoreFSD()">还原 DB 备份</button>
             </div>
@@ -1752,61 +1786,6 @@ function logAction(msg) {
   if (prev) prev.textContent = '[' + ts + '] ' + String(msg || '').split('\n')[0];
 }
 
-let packageUpgradePoll;
-async function packageUpgradeStatus() {
-  const res = await fetch('/api/package-upgrade', { cache: 'no-store' });
-  if (!res.ok) throw Error('仅支持从车机本地控制台升级');
-  return res.json();
-}
-async function watchPackageUpgrade() {
-  clearTimeout(packageUpgradePoll);
-  const button = document.getElementById('packageUpgradeButton');
-  try {
-    const state = await packageUpgradeStatus();
-    if (state.busy) {
-      button.disabled = true;
-      button.textContent = '升级中';
-      packageUpgradePoll = setTimeout(watchPackageUpgrade, 2500);
-      return;
-    }
-    button.disabled = false;
-    button.textContent = '升级';
-    const labels = { succeeded: '升级完成', rolled_back: '升级失败，已恢复原版本',
-      failed: '升级未完成', current: '已是最新正式版', recovery_required: '回退需要排查' };
-    if (Object.hasOwn(labels, state.phase)) {
-      const key = String(state.time || state.phase);
-      if (sessionStorage.getItem('packageUpgradeResult') !== key) {
-        sessionStorage.setItem('packageUpgradeResult', key);
-        await toast(labels[state.phase] + (state.detail ? ' · ' + state.detail : ''), {skipPopup:true});
-        if (state.phase === 'succeeded') location.reload();
-      }
-    }
-  } catch {
-    if (button.disabled) packageUpgradePoll = setTimeout(watchPackageUpgrade, 2500);
-  }
-}
-async function upgradeTeslaLab() {
-  if (!await askTesla('驻车后检查并安装最新正式版。控制台会短暂重连。', '升级 TeslaLab', '检查并升级')) return;
-  const button = document.getElementById('packageUpgradeButton');
-  button.disabled = true;
-  try {
-    const state = await packageUpgradeStatus();
-    if (!state.busy) {
-      const response = await fetch('/api/package-upgrade', {
-        method: 'POST', headers: { 'X-TeslaLab-Upgrade': state.nonce }
-      });
-      const result = await response.json();
-      if (!result.ok) throw Error(result.error || '无法启动升级');
-    }
-    await watchPackageUpgrade();
-  } catch (error) {
-    button.disabled = false;
-    await toast(error.message, {skipPopup:true});
-  }
-}
-if (location.hostname === '127.0.0.1') void watchPackageUpgrade();
-else document.getElementById('packageUpgradeButton').hidden = true;
-
 const frontendVersion=document.getElementById('appVerTag').textContent.trim();
 let tsWatching=false, syncPending=false, syncSeq=0;
 async function api(path, body) {
@@ -1836,6 +1815,16 @@ function fmtBytes(b) {
 }
 
 let refreshing = false, refreshAgain = false;
+function markStatusStale() {
+  document.documentElement.classList.add('outdated');
+  window._lastFsdOvDvs = {};
+  renderFcSignal({});
+  updateOverviewFsdDesc();
+  const kpi=document.getElementById('kpi-fsd');
+  kpi.textContent='未知';
+  kpi.className='kpi-val mono warn';
+}
+
 async function refreshStatus(manual = true) {
   if (refreshing) {
     if (manual) refreshAgain = true;
@@ -1847,7 +1836,7 @@ async function refreshStatus(manual = true) {
     const d = await api('/api/status');
     if(document.hidden)return;
     if (!d || d.ok === false || !d.sys) {
-      document.documentElement.classList.add('outdated');
+      markStatusStale();
     document.getElementById('lastUpdate').textContent = '状态未更新 · 保留上次结果';
       return;
     }
@@ -1909,14 +1898,14 @@ async function refreshStatus(manual = true) {
     const dvs = fsd.dvs || {};
     const ovDvs = fsd.overview_dvs || dvs;
     window._pinnedFsdKeys = Array.isArray(fsd.pinned_keys) ? fsd.pinned_keys.slice() : Object.keys(dvs);
-    const totalFsdOpts = fsd.total_options || 85;
+    const totalFsdOpts = fsd.total_options || 88;
     const toggleBtn = document.getElementById('toggleAllFsdBtn');
     if (toggleBtn) {
       toggleBtn.textContent = (window._allFsdOpen ? '收起全部选项 (' : '全部下发选项 (') + totalFsdOpts + ')';
     }
     const cntEl = document.getElementById('fsdPinnedCount');
     if (cntEl) cntEl.textContent = '(已置顶 ' + window._pinnedFsdKeys.length + ' / ' + totalFsdOpts + ')';
-    setBadge('ov-fsd-badge', fsd.active, fsd.active ? '本地开关已开启' : '本地开关待核对');
+    renderFcSignal(fcp);
     window._lastFsdOvDvs = ovDvs;
     updateOverviewFsdDesc();
 
@@ -2171,8 +2160,8 @@ async function refreshStatus(manual = true) {
       el.textContent = txt;
       el.className = 'kpi-val mono' + (cls ? (' ' + cls) : '');
     };
-    const fsdOnVal = d.fsd?.FEATURE_fullSelfDriving === 'true';
-    setKpi('kpi-fsd', fsdOnVal ? '已开启 (ON)' : ('已关闭 (' + (d.fsd?.FEATURE_fullSelfDriving || '-') + ')'), fsdOnVal ? 'ok' : 'warn');
+    const fsdOnVal = String(ovDvs.FEATURE_fullSelfDriving).toLowerCase();
+    setKpi('kpi-fsd', ['true','1'].includes(fsdOnVal)?'已开启 (ON)':['false','0'].includes(fsdOnVal)?'已关闭 (OFF)':'未知', ['true','1'].includes(fsdOnVal)?'ok':'warn');
     setKpi('kpi-fcp', d.fc_proxy?.enabled ? ('ACTIVE · ' + (fcp.intercepts || 0) + '次') : 'PAUSED', d.fc_proxy?.enabled ? 'ok' : '');
     setKpi('kpi-voice', vMode === 'gemini' ? ('GEMINI · ' + (document.getElementById('gmVoiceName')?.value || 'Zephyr')) : (gd.running ? 'DOUBAO · ON' : 'DOUBAO · OFF'), (vMode === 'gemini' || gd.running) ? 'ok' : '');
     setKpi('kpi-media', (cpOn ? 'CarPlay ON' : 'CarPlay OFF') + ' · ' + ((d.am_native?.bridge_up && d.am_native?.usb_http_up) ? '无损就绪' : '无损待机'), (cpOn || d.am_native?.bridge_up) ? 'ok' : '');
@@ -2287,7 +2276,7 @@ async function refreshStatus(manual = true) {
     dashboard.resources(sys);
     if(cards._lastRender!==html){cards.innerHTML=html;cards._lastRender=html;}
   } catch (e) {
-    document.documentElement.classList.add('outdated');
+    markStatusStale();
     document.getElementById('lastUpdate').textContent = '连接失败 · 保留上次结果';
   } finally {
     refreshing = false;
@@ -2611,7 +2600,7 @@ function setAmWidthPreset(v) {
   if (wv) wv.textContent = v + ' px';
 }
 async function applyAmNative(restart) {
-  if (restart && !await askTesla('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.6.3 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
+  if (restart && !await askTesla('将应用 Apple Music 原生歌词/音质徽章/顶栏导航补丁（共享 GUI 与媒体资源）并同步 tl-3.6.4 前端与桥接后重启 QtCar / MediaServer，确认继续？')) return;
   toast('正在应用 Apple Music 原生补丁...');
   const r = await api('/api/am_native/apply', { restart, cardWidth:Number(document.getElementById('amWidth').value) });
   logAction('Apple Music 原生补丁: ' + (r.ok ? '成功' : ('失败 ' + r.error)) + '\n' + (r.output || ''));
@@ -2737,11 +2726,56 @@ function apeWarning(cloud) {
   return lines.join('\n\n');
 }
 
+function renderFcSignal(fc) {
+  setBadge('fcSignal',fc.enabled===true,fc.enabled===true?'拦截中':fc.enabled===false?'未开启拦截':'拦截状态未知');
+  document.getElementById('navDefaults').textContent=fc.navigation_defaults_match===true
+    ? '拦截配置 · 导航 7 项与 3.6.1 一致'
+    : fc.navigation_defaults_match===false?'拦截配置 · 导航项与 3.6.1 不同，请检查自定义配置':'拦截配置 · 导航项未核实';
+}
+
+function fsdReadback(values) {
+  const checks=[
+    ['FEATURE_fullSelfDriving','true','FSD 开关'],
+    ['GUI_fsdControlEnabled','true','界面开关'],
+    ['FEATURE_euFsdAllowRegionOverride','true','区域配置'],
+    ['FEATURE_euFsdAllowedCountryCodes','CHN','国家代码']
+  ];
+  const missing=[],different=[];
+  for(const [key,target,label] of checks){
+    let value=String(values?.[key]??'').trim().toUpperCase();
+    // VehicleService serializes the country list as [CHN] on the MCU.
+    if(key==='FEATURE_euFsdAllowedCountryCodes'){
+      value=value.replace(/^\[\s*(.*?)\s*\]$/, '$1').replace(/^"([A-Z]{3})"$/, '$1');
+    }
+    if(['','N/A','UNKNOWN','NULL','UNDEFINED','ERROR','-'].includes(value) ||
+       (target==='true' && !['TRUE','FALSE','1','0'].includes(value))) missing.push(label);
+    else if(value!==target.toUpperCase() && !(target==='true' && value==='1')) different.push(label);
+  }
+  const total=checks.length;
+  const matched=total-missing.length-different.length;
+  if(missing.length) return {label:'待核实',tone:'',note:'未读到有效值 · '+missing.join('、')+'。请刷新后再查看。'};
+  const note=matched+'/'+total+' 项关键配置符合目标'+(different.length?'，未匹配项为'+different.join('、'):'')+'。';
+  if(matched===total) return {label:'已下发',tone:'ok',note};
+  if(matched===0) return {label:'未下发',tone:'bad',note};
+  return {label:'部分下发',tone:'partial',note};
+}
+
 function updateOverviewFsdDesc() {
   const el=document.getElementById('ov-fsd-desc');
   if (!el) return;
   const d=window._apeData;
-  const {a,b,title}=apeSummary(d);
+  const {a,b,title,full,lower}=apeSummary(d);
+  const fs=fsdReadback(window._lastFsdOvDvs);
+  const main=document.getElementById('apeSignal');
+  main.textContent=d?.ok?a:'待核实';
+  main.dataset.tone=full?'ok':a==='enhanced'?'bad':'';
+  document.getElementById('apeSignalNote').textContent='APEB · '+b+(d?.ok&&a!==b?'（主备不一致）':'')+' · 上次读取 '+(d?.checked_at||'—');
+  const signal=document.getElementById('fsdSignal');
+  signal.textContent=fs.label;
+  signal.dataset.tone=fs.tone;
+  document.getElementById('fsdSignalNote').textContent=fs.note;
+  const level=full?'self-driving':lower?'enhanced':d?.ok&&[a,b].every(x=>['self-driving','enhanced'].includes(x))?'主备不一致':'待核实';
+  setBadge('ov-fsd-badge',full&&fs.tone==='ok','APE  '+level+'\nFSD  '+fs.label);
   el.textContent='主节点:'+(d?a:'读取中')+' | 备节点:'+(d?b:'读取中')+
     ' | 生效等级:'+(d?title:'读取中')+' | 上次读取:'+(d?.checked_at||'—')+
     ' | 操作说明:刷新只读，云端获取可能改变等级。请另行核对官方权益。';
@@ -2794,10 +2828,10 @@ function renderApeSyncState(d) {
       btn.textContent='请刷新状态';
       btn.className='btn sm';
     } else if (d.blocked) {
-      btn.textContent = '恢复 FSD/APE 同步';
+      btn.textContent = '恢复 APE 同步';
       btn.className = 'btn primary sm';
     } else {
-      btn.textContent = '屏蔽 FSD/APE 同步';
+      btn.textContent = '屏蔽 APE 同步';
       btn.className = 'btn danger sm';
     }
   }
@@ -2817,8 +2851,8 @@ async function toggleApeSyncBlock() {
   if(syncPending || typeof window._apeSyncBlocked!=='boolean') return;
   const toUnblock = !!window._apeSyncBlocked;
   const tip = toUnblock
-    ? '将执行 sv start service-shell 与 sv start odin-engine，恢复 FSD/APE 同步，确认继续？'
-    : '将执行 sv stop service-shell 与 sv stop odin-engine，屏蔽 FSD/APE 同步，确认继续？';
+    ? '将执行 sv start service-shell 与 sv start odin-engine，恢复 APE 同步，确认继续？'
+    : '将执行 sv stop service-shell 与 sv stop odin-engine，屏蔽 APE 同步，确认继续？';
   if (!await askTesla(tip)) return;
   syncPending=true;
   ++syncSeq;
@@ -2996,7 +3030,7 @@ function toggleAllFsdPanel(force) {
   const card = document.getElementById('allFsdCard');
   if (card) card.style.display = window._allFsdOpen ? 'block' : 'none';
   const btn = document.getElementById('toggleAllFsdBtn');
-  const tot = (window._allFsdItems && window._allFsdItems.length) || 85;
+  const tot = (window._allFsdItems && window._allFsdItems.length) || 88;
   if (btn) btn.textContent = (window._allFsdOpen ? '收起全部选项 (' : '全部下发选项 (') + tot + ')';
   if (window._allFsdOpen) {
     loadAllFsdOptions(!window._allFsdItems);
@@ -3015,7 +3049,7 @@ function setFsdFilter(mode) {
 async function loadAllFsdOptions(showLoading) {
   const tb = document.getElementById('allFsdTableBody');
   if (showLoading && tb) {
-    tb.innerHTML = '<tr><td colspan="5" style="color:#98a0b0">正在批量读取全部 85 项实时 DataValue 状态...</td></tr>';
+    tb.innerHTML = '<tr><td colspan="5" style="color:#98a0b0">正在批量读取全部实时 DataValue 状态...</td></tr>';
   }
   try {
     const r = await api('/api/fsd/all');
@@ -4087,14 +4121,15 @@ const dashboard = (() => {
 'M2 12h5l3-9 4 18 3-9h5','M4 5l7 7-7 7m9 0h7','M3 4h18v6H3zM3 14h18v6H3zM6 7h1M6 17h1',
 'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11','M20 4v6h-6m-10 10v-6h6M4 10a8 8 0 0 1 15-3l1 3M4 14l1 3a8 8 0 0 0 15-3','M9 5l7 7-7 7','M3 10v4M7.5 6v12M12 2v20M16.5 7v10M21 10v4','M9 18V6l11-3v13M9 10l11-3M9 18a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0M20 16a3 2.5 0 1 1-6 0 3 2.5 0 1 1 6 0',
 'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M10 8l6 4-6 4z','M12 2l8 3v7q0 6-8 10-8-4-8-10V5zM8 12l3 3 5-6','M2 6h14v12H2zM16 10l6-3v10l-6-3','M9 15l6-6M10 6l2-2a5 5 0 0 1 7 7l-2 2M14 18l-2 2a5 5 0 0 1-7-7l2-2','M5 12h.1M12 12h.1M19 12h.1','M3 6h18M3 12h18M3 18h12','M5 6l7 6-7 6M13 18h6','M12 2v3M2 12h3M12 19v3M19 12h3M6 6l-2-2M18 18l2 2M18 6l2-2M6 18l-2 2M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0']
+paths.push('M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z');
 const icon=(i,cl='')=>'<svg class="'+cl+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(i===15?3.5:1.8)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[i]+'"/></svg>'
 const art=(kind,color)=>'<svg class="art" viewBox="0 0 300 200" fill="none">'+(kind===1?
 '<g transform="rotate(-17 165 100)"><path d="M20 35H340M10 160H330M60 -20V220M135 -20V220M253 -20V220M0 108H325M170 -40L310 196" stroke="#fff" stroke-width="6" opacity=".55"/><path d="M60 220V120Q60 108 72 108H123Q135 108 135 96V53Q135 35 151 35H260" stroke="#279d84" stroke-width="7"/><circle cx="253" cy="35" r="10" fill="#138578" stroke="#fff" stroke-width="4"/></g><circle cx="132" cy="114" r="36" fill="#168371" stroke="#f1fffa" stroke-width="5"/><path d="M132 91l18 40-18-8-18 8z" fill="white" transform="rotate(28 132 114)"/>':
 Array.from({length:39},(_,i)=>{let x=i*7.6,h=(6+Math.abs(Math.sin(i*.39))*47+Math.sin(i*1.7)*8)*Math.sin(i/39*Math.PI);return '<path d="M'+x+' '+(100-h)+'v'+(h*2)+'" stroke="'+color+'" stroke-width="4.8" stroke-linecap="round" opacity="'+(.32+.65*Math.sin(i/39*Math.PI))+'"/>'}).join(''))+'</svg>'
 
   const modules=[
-    ['gd','AI 语音',9],['cp','CarPlay（有线/无线）',11],['am','无损音频',10],
-    ['fsd','FSD 与 APE',1],['fcp','防降级保护',12],['ru','地区与 Preload',2],['dc','行车记录仪',13],
+    ['fsd','FSD 与 APE',1],['gd','AI 语音',9],['cp','CarPlay（有线/无线）',11],['am','无损音频',10],
+    ['fcp','防降级保护',12],['ru','地区与 Preload',2],['dc','行车记录仪',13],['toolbox','工程工具箱',19],
     ['sys','系统与服务',5],['cap','网络抓包',3],['qs','快捷终端',4],['ssh','SSH 与 VPN',14]
   ];
   const home=byId('page-overview'),bento=home.querySelector('.bento');
@@ -4111,10 +4146,11 @@ Array.from({length:39},(_,i)=>{let x=i*7.6,h=(6+Math.abs(Math.sin(i*.39))*47+Mat
   summary.innerHTML='<summary>实时状态</summary>';
   home.prepend(summary);summary.append(home.querySelector('.kpi-strip'));
   const cards={},buttons={},groups=[];
-  let selected='gd';
+  let selected='fsd';
   const compact=matchMedia('(max-width: 820px)');
   const inline=()=>root.dataset.layout==='split'&&!compact.matches;
   function artwork(key){
+    if(key==='fsd')return '<svg class="art" aria-hidden="true" viewBox="0 0 300 200" fill="none" stroke="#8fd4ff" stroke-linecap="round"><path d="M26 208C80 102 256 110 173 -15M245 210C206 112 290 83 179 -15" stroke-width="9"/><path d="M142 210C158 106 271 100 177 -15" stroke="white" stroke-width="7" stroke-dasharray="23 19"/></svg>';
     if(key==='cp')return art(1,'');
     if(key==='am')return '<span class="record"></span>';
     if(key==='gd')return art(0,'currentColor');
@@ -4125,7 +4161,7 @@ Array.from({length:39},(_,i)=>{let x=i*7.6,h=(6+Math.abs(Math.sin(i*.39))*47+Mat
     group.innerHTML='<h2>'+name+'</h2><div class="groupRows"></div>';
     groups.push(group.lastElementChild);list.append(group);
   }
-  modules.forEach(([key,name,n],i)=>{
+  modules.forEach(([key,name,n])=>{
     const badge=byId('ov-'+key+'-badge');
     if(badge){
       cards[key]=badge.closest('.bento-card');
@@ -4163,7 +4199,8 @@ Array.from({length:39},(_,i)=>{let x=i*7.6,h=(6+Math.abs(Math.sin(i*.39))*47+Mat
     }
     const button=document.createElement('button');
     button.type='button';button.dataset.key=key;
-    button.className='launch'+(i<3?' favorite':'');
+    const favorite=['gd','am','cp','fsd'].includes(key);
+    button.className='launch'+(favorite?' favorite':'');
     button.innerHTML=artwork(key)+'<span class="moduleIcon">'+icon(n)+'</span><span class="moduleName">'+name+'</span><span class="moduleState"></span>'+icon(8,'arrow');
     const value=button.querySelector('.moduleState');
     if(badge){
@@ -4180,10 +4217,11 @@ Array.from({length:39},(_,i)=>{let x=i*7.6,h=(6+Math.abs(Math.sin(i*.39))*47+Mat
         if(selected===key&&state&&state.textContent!==full)state.textContent=full;
       };
       sync();new MutationObserver(sync).observe(badge,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
-    }else value.textContent='服务列表';
-    button.onclick=()=>key==='sys'?switchPage('services'):select(key,true);
+    }else value.textContent=key==='toolbox'?'车辆调试':'服务列表';
+    const page={sys:'services',toolbox:'toolbox'}[key];
+    button.onclick=()=>page?switchPage(page):select(key,true);
     buttons[key]=button;
-    groups[i<3?0:i<7?1:2].append(button);
+    groups[favorite?0:['fcp','ru','dc','toolbox'].includes(key)?1:2].append(button);
   });
   function select(key,open){
     if(key!=='ssh'&&typeof hideTsQr==='function')hideTsQr();
@@ -4247,8 +4285,8 @@ Array.from({length:39},(_,i)=>{let x=i*7.6,h=(6+Math.abs(Math.sin(i*.39))*47+Mat
     node.tabIndex=0;node.setAttribute('role','button');
     node.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();node.click()}};
   }
-  select('gd',false);layout(pref('tl_layout','hybrid'));
-  return {close,resources:mountResources(summary)};
+  select('fsd',false);layout(pref('tl_layout','hybrid'));
+  return {close,openFc:()=>select('fcp',true),resources:mountResources(summary)};
 })();
 // END dashboard
 

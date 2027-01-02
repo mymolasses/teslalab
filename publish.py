@@ -111,7 +111,7 @@ if __name__=='__main__':
     parser.add_argument('--publish',action='store_true',help='upload a tagged build and publish after digest verification')
     args=parser.parse_args()
     version=Path('VERSION').read_text().strip()
-    check(re.fullmatch(r'\d+\.\d+\.\d+(?:-beta\.\d+|-rc\d+)?',version),'Invalid release version')
+    check(re.fullmatch(r'\d+\.\d+\.\d+(?:-beta\.\d+|-rc\d+|-fix\d*)?',version),'Invalid release version')
     files=packages(version)
     print('PASS release assets',list(files),flush=True)
     if args.publish:
