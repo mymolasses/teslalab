@@ -122,16 +122,29 @@ hostname = owner-api.vn.cloud.tesla.cn
 
 ### 界面预览
 
-以下是 TeslaLab v3.6.6 控制台的日间和夜间截图，使用模拟数据。首页第一张卡片同时显示 APE 等级和 FSD 下发状态。点击截图可在[画廊](https://mymolasses.github.io/teslalab/)中放大、缩小和切换图片。
+以下是 TeslaLab v3.6.6 控制台截图，使用模拟数据。**点击缩略图或标题，在本页展开大图，再次点击即可收起。**
 
-想在新标签页查看，请按住 **Ctrl**（Mac 用 **⌘**）再点击截图，或在画廊右上角选择「新窗口」。
+<details>
+<summary><strong>融合版控制总览 · 日间 / 夜间</strong><br>
+<picture><img src="./docs/screenshots/hybrid-day.png" alt="融合版日间控制总览" width="47%"></picture> <picture><img src="./docs/screenshots/hybrid-night.png" alt="融合版夜间控制总览" width="47%"></picture>
+</summary>
 
-| 日间模式 | 夜间模式 |
-| :---: | :---: |
-| [![融合版日间控制总览](./docs/screenshots/hybrid-day.png)](https://mymolasses.github.io/teslalab/#hybrid-day) | [![融合版夜间控制总览](./docs/screenshots/hybrid-night.png)](https://mymolasses.github.io/teslalab/#hybrid-night) |
-| **融合版 · 控制总览** | **融合版 · 控制总览** |
-| [![分栏版日间 FSD 与 APE 摘要](./docs/screenshots/split-day.png)](https://mymolasses.github.io/teslalab/#split-day) | [![分栏版夜间 FSD 与 APE 摘要](./docs/screenshots/split-night.png)](https://mymolasses.github.io/teslalab/#split-night) |
-| **分栏版 · FSD 与 APE 摘要** | **分栏版 · FSD 与 APE 摘要** |
+<picture><img src="./docs/screenshots/hybrid-day.png" alt="融合版日间控制总览" width="100%"></picture>
+
+<picture><img src="./docs/screenshots/hybrid-night.png" alt="融合版夜间控制总览" width="100%"></picture>
+
+</details>
+
+<details>
+<summary><strong>分栏版 FSD 与 APE 摘要 · 日间 / 夜间</strong><br>
+<picture><img src="./docs/screenshots/split-day.png" alt="分栏版日间 FSD 与 APE 摘要" width="47%"></picture> <picture><img src="./docs/screenshots/split-night.png" alt="分栏版夜间 FSD 与 APE 摘要" width="47%"></picture>
+</summary>
+
+<picture><img src="./docs/screenshots/split-day.png" alt="分栏版日间 FSD 与 APE 摘要" width="100%"></picture>
+
+<picture><img src="./docs/screenshots/split-night.png" alt="分栏版夜间 FSD 与 APE 摘要" width="100%"></picture>
+
+</details>
 
 [FSD 与 APE 详情](#ape) · [Apple Music 设置](#apple-music-settings) · [Apple Music 与 Spotify 顶栏](#spotify-home) · [左下角播放器音质标志](#audio-badges)
 
@@ -179,9 +192,16 @@ hostname = owner-api.vn.cloud.tesla.cn
 
 页面顶部左侧显示 **APE 生效等级**，右侧显示 **FSD 配置下发状态**。下方可分别核对 APE 和 APEB 的生效状态。两张截图使用不同的模拟数据，日夜模式仅影响外观。
 
-| 日间 · **self-driving** · 已下发（4/4） | 夜间 · **enhanced** · 部分下发（3/4） |
-| :---: | :---: |
-| [![融合版日间 FSD 与 APE 详情，主备节点均显示 self-driving](./docs/screenshots/ape-hybrid-day.png)](https://mymolasses.github.io/teslalab/#ape-hybrid-day) | [![分栏版夜间 FSD 与 APE 详情，主备节点均显示 enhanced](./docs/screenshots/ape-split-night.png)](https://mymolasses.github.io/teslalab/#ape-split-night) |
+<details>
+<summary><strong>日间 self-driving · 已下发（4/4）　/　夜间 enhanced · 部分下发（3/4）</strong><br>
+<picture><img src="./docs/screenshots/ape-hybrid-day.png" alt="融合版日间 FSD 与 APE 详情，主备节点均显示 self-driving" width="47%"></picture> <picture><img src="./docs/screenshots/ape-split-night.png" alt="分栏版夜间 FSD 与 APE 详情，主备节点均显示 enhanced" width="47%"></picture>
+</summary>
+
+<picture><img src="./docs/screenshots/ape-hybrid-day.png" alt="融合版日间 FSD 与 APE 详情，主备节点均显示 self-driving" width="100%"></picture>
+
+<picture><img src="./docs/screenshots/ape-split-night.png" alt="分栏版夜间 FSD 与 APE 详情，主备节点均显示 enhanced" width="100%"></picture>
+
+</details>
 
 ### 第二步　按当前状态处理
 
@@ -239,9 +259,16 @@ hostname = owner-api.vn.cloud.tesla.cn
 
 在 **音质与无损** 中选择播放策略，在 **下载与离线** 中确认 U 盘是否已挂载、剩余空间是否充足。以下两张截图使用实车安装的 Apple Music 增强脚本和车机样式在本地渲染，开关和 U 盘数据仅作示例。
 
-| 日间 · 音质与无损 | 夜间 · 下载与离线 |
-| :---: | :---: |
-| [![Apple Music 音质设置，包含在线实时流接管和播放降级策略](./docs/screenshots/apple-quality.png)](https://mymolasses.github.io/teslalab/#apple-quality) | [![Apple Music 下载设置，包含 U 盘状态和离线无损优先选项](./docs/screenshots/apple-downloads.png)](https://mymolasses.github.io/teslalab/#apple-downloads) |
+<details>
+<summary><strong>音质与无损 · 日间 / 下载与离线 · 夜间</strong><br>
+<picture><img src="./docs/screenshots/apple-quality.png" alt="Apple Music 音质设置，包含在线实时流接管和播放降级策略" width="47%"></picture> <picture><img src="./docs/screenshots/apple-downloads.png" alt="Apple Music 下载设置，包含 U 盘状态和离线无损优先选项" width="47%"></picture>
+</summary>
+
+<picture><img src="./docs/screenshots/apple-quality.png" alt="Apple Music 音质设置，包含在线实时流接管和播放降级策略" width="100%"></picture>
+
+<picture><img src="./docs/screenshots/apple-downloads.png" alt="Apple Music 下载设置，包含 U 盘状态和离线无损优先选项" width="100%"></picture>
+
+</details>
 
 <a name="spotify-home"></a>
 
@@ -251,16 +278,30 @@ TeslaLab 在两个应用的**原生导航标题后面**依次追加 **歌词、�
 
 **Apple Music** · 原生栏目为「主页、最新、广播、库」，三个按钮紧接在「库」后面。
 
-[![Apple Music 顶栏，主页、最新、广播、库之后依次是歌词、下载、设置](./docs/screenshots/apple-home-nav.png)](https://mymolasses.github.io/teslalab/#apple-home-nav)
+<details>
+<summary><strong>Apple Music 顶栏</strong><br>
+<picture><img src="./docs/screenshots/apple-home-nav.png" alt="Apple Music 顶栏，主页、最新、广播、库之后依次是歌词、下载、设置" width="52%"></picture>
+</summary>
+
+<picture><img src="./docs/screenshots/apple-home-nav.png" alt="Apple Music 顶栏，主页、最新、广播、库之后依次是歌词、下载、设置" width="100%"></picture>
+
+</details>
 
 **Spotify** · 原生栏目为「主页、浏览、我的收藏」，三个按钮紧接在「我的收藏」后面。
 
-[![Spotify 顶栏，主页、浏览、我的收藏之后依次是歌词、下载、设置](./docs/screenshots/spotify-home-nav.png)](https://mymolasses.github.io/teslalab/#spotify-home-nav)
+<details>
+<summary><strong>Spotify 顶栏</strong><br>
+<picture><img src="./docs/screenshots/spotify-home-nav.png" alt="Spotify 顶栏，主页、浏览、我的收藏之后依次是歌词、下载、设置" width="52%"></picture>
+</summary>
+
+<picture><img src="./docs/screenshots/spotify-home-nav.png" alt="Spotify 顶栏，主页、浏览、我的收藏之后依次是歌词、下载、设置" width="100%"></picture>
+
+</details>
 
 <details>
 <summary>展开查看 Spotify 首页实车截图</summary>
 
-[![Spotify 首页与顶部导航](./docs/screenshots/spotify-home.png)](https://mymolasses.github.io/teslalab/#spotify-home)
+<picture><img src="./docs/screenshots/spotify-home.png" alt="Spotify 首页与顶部导航" width="100%"></picture>
 
 </details>
 
@@ -272,9 +313,18 @@ TeslaLab 在两个应用的**原生导航标题后面**依次追加 **歌词、�
 
 实车夜间模式下，歌名前的红色 **AAC** 和绿色 **OGG** 分别表示 Apple Music 和 Spotify 原生音源。切换到 FLAC 无损音轨后，标志变为黄色 **FLAC**。
 
-| Apple Music · AAC | Spotify · OGG | Apple Music · FLAC |
-| :---: | :---: | :---: |
-| [![Apple Music 原生播放器，歌名前显示红色 AAC 标志](./docs/screenshots/apple-player-aac.png)](https://mymolasses.github.io/teslalab/#apple-player-aac) | [![Spotify 原生播放器，歌名前显示绿色 OGG 标志](./docs/screenshots/spotify-player-ogg.png)](https://mymolasses.github.io/teslalab/#spotify-player-ogg) | [![Apple Music 原生播放器，歌名前显示黄色 FLAC 标志](./docs/screenshots/apple-player-flac.png)](https://mymolasses.github.io/teslalab/#apple-player-flac) |
+<details>
+<summary><strong>Apple Music · AAC / Spotify · OGG / Apple Music · FLAC</strong><br>
+<picture><img src="./docs/screenshots/apple-player-aac.png" alt="Apple Music 原生播放器，歌名前显示红色 AAC 标志" width="31%"></picture> <picture><img src="./docs/screenshots/spotify-player-ogg.png" alt="Spotify 原生播放器，歌名前显示绿色 OGG 标志" width="31%"></picture> <picture><img src="./docs/screenshots/apple-player-flac.png" alt="Apple Music 原生播放器，歌名前显示黄色 FLAC 标志" width="31%"></picture>
+</summary>
+
+<picture><img src="./docs/screenshots/apple-player-aac.png" alt="Apple Music 原生播放器，歌名前显示红色 AAC 标志" width="732"></picture>
+
+<picture><img src="./docs/screenshots/spotify-player-ogg.png" alt="Spotify 原生播放器，歌名前显示绿色 OGG 标志" width="732"></picture>
+
+<picture><img src="./docs/screenshots/apple-player-flac.png" alt="Apple Music 原生播放器，歌名前显示黄色 FLAC 标志" width="732"></picture>
+
+</details>
 
 以下是播放器在日间和夜间使用的音质标志。
 
